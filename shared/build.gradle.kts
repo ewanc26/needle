@@ -50,7 +50,7 @@ kotlin {
         val javaMain by creating { dependsOn(commonMain.get()) }
         jvmMain {
             dependsOn(javaMain)
-            dependencies { implementation(libs.ktor.client.cio) }
+            dependencies { implementation(libs.ktor.client.okhttp) }
         }
         androidMain {
             dependsOn(javaMain)
