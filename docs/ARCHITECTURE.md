@@ -42,7 +42,7 @@ The group's name, description and join policy come from its `org.atgrp.meta` spa
 Verified on 23 December 2026:
 
 - `celtic-languages.redth.at` and `news.redth.at` from the JVM, and `news.redth.at` from the iOS simulator. Neither had comments or removals.
-- `redthat-chatter.redth.at`, a larger public circle, for comments and nested replies, in both apps on a simulator and an emulator. Upvotes, downvotes and comment counts for the 30 posts on redthat's first page all matched its public page.
+- `redthat-chatter.redth.at`, a larger public circle, for comments and nested replies, in both apps on a simulator and an emulator. Upvotes, downvotes and comment counts for the 30 posts on redthat's first page all matched its public page. That comparison used the JVM reader, not the apps.
 - Removals, credential renewal and closed circles are covered by fixtures only.
 
 `./gradlew :shared:readCircle` repeats the JVM read of the two reference circles and prints counts only.
@@ -59,7 +59,7 @@ Limits:
 - **No circle discovery.** Nothing in the protocol lists circles. redthat's lists come from its own `/api/*` routes, which are undocumented and disallowed to crawlers, so Needle does not use them.
 - **Closed circles** need a signed-in reader and a delegation token. Not built. `org.atgrp.members` answered `SpaceNotFound` to an anonymous request.
 - **Commits are not verified.** Records are trusted from each writer's PDS over TLS. Checking them needs the set-hash and MAC steps in the proposal.
-- **Blobs** (avatars and pictures) are not fetched. The apps say how many pictures a comment has, but do not yet mention pictures on a post.
+- **Blobs** (avatars and pictures) are not fetched. The apps say how many pictures a post or comment has, and when a post attaches something they do not model.
 - **Handles** are checked for post and comment authors. As in step 1, a failed well-known lookup asks `public.api.bsky.app`, so Bluesky may see which authors are being shown.
 - **Nothing is cached.** Each open reads the whole circle again.
 - **Public addresses.** Servers named by DID documents must be `https` hostnames, and redirects are refused. A hostname resolving to a private address is not detected.
