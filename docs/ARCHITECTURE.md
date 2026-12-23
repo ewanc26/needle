@@ -43,7 +43,7 @@ Verified on 23 December 2026:
 
 - `celtic-languages.redth.at` and `news.redth.at` from the JVM, and `news.redth.at` from the iOS simulator. Neither had comments or removals.
 - `redthat-chatter.redth.at`, a larger public circle, for comments and nested replies, in both apps on a simulator and an emulator. Upvotes, downvotes and comment counts for the 30 posts on redthat's first page all matched its public page. That comparison used the JVM reader, not the apps.
-- Removals, credential renewal and closed circles are covered by fixtures only.
+- No removal, closed circle or credential renewal has been seen on a live redthat circle. A local network covers a `!hide` label on a comment and refusal by a space that is not public; credential renewal, paging and taking down posts are covered by fixtures only.
 
 The reader also runs against the reference PDS in a local network, through an opt-in harness; see [AIAB.md](AIAB.md) for what that does and does not prove.
 

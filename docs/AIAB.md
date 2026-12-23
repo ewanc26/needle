@@ -44,7 +44,7 @@ The sandbox publishes no ports. This starts a proxy on `127.0.0.1:8888` that tun
 tools/aiab/proxy.sh up needle-aiab
 ```
 
-AIAB has its own `browser-proxy` service. In the checkout used here (`e3b32aa`) it listened on a random port instead of 8888, because `RunProxy` listens before the default port is applied, so Needle does not use it.
+AIAB has its own `browser-proxy` service. In the checkout used here (`e3b32aa`) it listened on a random port instead of 8888, so Needle does not use it. `ProxyHandler` takes its configuration by value and fills the default port into its own copy, leaving `RunProxy` to listen with an empty address.
 
 ## Run the harness
 
