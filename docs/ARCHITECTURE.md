@@ -1,16 +1,16 @@
 # Architecture note
 
-Researched 23 December 2026. "Redthat client" is a working title; naming is Ewan's call.
+Researched 23 December 2026. The app is called Needle (Ewan's decision, 23 December 2026). "redthat" and "redth.at" below mean the service and its lexicons.
 
 ## From Inkwell to here
 
 | Inkwell | Here | Difference |
 |---------|------|------------|
-| `shared/`, `InkwellShared` | `shared/`, `RedthatShared` | No networking yet. The XCFramework is built, not committed. No Intel simulator slice. |
-| `uk.ewancroft.inkwell.shared` | `uk.ewancroft.redthat.shared` | Provisional. |
-| `SharedKMP.swift` | `iOS/Redthat/SharedKMP.swift` | Same rule: wrappers only. |
-| iOS bundle `uk.ewancroft.Inkwell` | `uk.ewancroft.Redthat` | Provisional. |
-| Android `uk.ewancroft.inkwell` | `uk.ewancroft.redthat` | Provisional. No Hilt until there is something to inject. |
+| `shared/`, `InkwellShared` | `shared/`, `NeedleShared` | No networking yet. The XCFramework is built, not committed. No Intel simulator slice. |
+| `uk.ewancroft.inkwell.shared` | `uk.ewancroft.needle.shared` | |
+| `SharedKMP.swift` | `iOS/Needle/SharedKMP.swift` | Same rule: wrappers only. |
+| iOS bundle `uk.ewancroft.Inkwell` | `uk.ewancroft.Needle` | |
+| Android `uk.ewancroft.inkwell` | `uk.ewancroft.needle` | No Hilt until there is something to inject. |
 | Gradle root in `Android/` | Same | |
 | SvelteKit site with live `/client-metadata.json` | Placeholder and `website/oauth/client-metadata.draft.json` | The draft is not served. |
 | OAuth with DPoP, Keychain or Keystore | Planned | Not implemented. |
@@ -64,9 +64,9 @@ It also does not enforce lexicon length limits or bound future `createdAt` dates
 
 ## OAuth draft
 
-The scopes are `atproto`, `blob:image/*` and the two `authParticipate` permission sets, held in `RedthatOAuth` and checked against the draft metadata by a test. Management scopes are left out. redthat's own web client also requests explicit `space:` and `rpc:` scopes, so this list is likely incomplete until tried against a real PDS.
+The scopes are `atproto`, `blob:image/*` and the two `authParticipate` permission sets, held in `NeedleOAuth` and checked against the draft metadata by a test. Management scopes are left out. redthat's own web client also requests explicit `space:` and `rpc:` scopes, so this list is likely incomplete until tried against a real PDS.
 
-The custom URL scheme must be the `client_id` host reversed, so `redthat.ewancroft.uk` and `uk.ewancroft.redthat:/callback` change together.
+The custom URL scheme must be the `client_id` host reversed, so `needle.ewancroft.uk` and `uk.ewancroft.needle:/callback` change together.
 
 ## Open questions
 
@@ -74,5 +74,5 @@ The custom URL scheme must be the `client_id` host reversed, so `redthat.ewancro
 2. **How should the app read?** Direct space reads only, ask redthat for a supported read API, or run our own appview. Combined feeds and circle discovery depend on this.
 3. **Can a signed-out person browse?** Not found. Whether a space credential can be had without an account was not tested.
 4. **Do the SDKs cope?** Whether ATProtoKit and atproto-kotlin support permissioned spaces was not checked, nor which PDSes do.
-5. **Name, domain and bundle IDs.** All provisional.
+5. **Domain.** `needle.ewancroft.uk` is a placeholder. The custom URL scheme depends on it, and nothing is set up there.
 6. **App Store exception.** Inkwell adds one to the AGPL. This project does not; add it before accepting outside contributions if store distribution is wanted.

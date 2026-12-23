@@ -1,5 +1,5 @@
 # Regenerate the checked-in project with `xcodegen generate` from iOS/.
-name: Redthat
+name: Needle
 options:
   bundleIdPrefix: uk.ewancroft
   deploymentTarget:
@@ -12,24 +12,24 @@ settings:
     # shared/ builds no Intel simulator slice.
     "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
 targets:
-  Redthat:
+  Needle:
     type: application
     platform: iOS
-    sources: [Redthat]
+    sources: [Needle]
     info:
-      path: Redthat/Info.plist
+      path: Needle/Info.plist
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: uk.ewancroft.Redthat
+        PRODUCT_BUNDLE_IDENTIFIER: uk.ewancroft.Needle
     dependencies:
-      - framework: ../shared/build/XCFrameworks/release/RedthatShared.xcframework
+      - framework: ../shared/build/XCFrameworks/release/NeedleShared.xcframework
         embed: false
 schemes:
-  Redthat:
+  Needle:
     build:
       targets:
-        Redthat: all
+        Needle: all

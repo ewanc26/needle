@@ -4,12 +4,12 @@ plugins {
 }
 
 android {
-    namespace = "uk.ewancroft.redthat"
+    namespace = "uk.ewancroft.needle"
     compileSdk = 37
 
     defaultConfig {
         // Provisional: the name is not decided. See docs/ARCHITECTURE.md.
-        applicationId = "uk.ewancroft.redthat"
+        applicationId = "uk.ewancroft.needle"
         minSdk = 26
         targetSdk = 36
         versionCode = 1

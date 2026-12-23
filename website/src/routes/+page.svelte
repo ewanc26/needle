@@ -1,9 +1,9 @@
 <svelte:head>
-  <title>Redthat client (working title)</title>
+  <title>Needle</title>
 </svelte:head>
 
 <main>
-  <h1>Redthat client (working title)</h1>
+  <h1>Needle</h1>
   <p>
     A native client for <a href="https://redth.at">redthat</a>, not yet built.
     It is an independent project and is not affiliated with redthat.

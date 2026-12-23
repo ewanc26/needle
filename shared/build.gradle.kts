@@ -16,7 +16,7 @@ kotlin {
 
     jvm()
     android {
-        namespace = "uk.ewancroft.redthat.shared"
+        namespace = "uk.ewancroft.needle.shared"
         compileSdk = 37
         minSdk = 26
         compilerOptions {
@@ -24,10 +24,10 @@ kotlin {
         }
     }
 
-    val xcframework = XCFramework("RedthatShared")
+    val xcframework = XCFramework("NeedleShared")
     listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
         target.binaries.framework {
-            baseName = "RedthatShared"
+            baseName = "NeedleShared"
             isStatic = true
             xcframework.add(this)
         }

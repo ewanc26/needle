@@ -4,7 +4,7 @@ Guidance for AI coding agents working on this project. It follows the convention
 
 ## Principles
 
-1. **Shared core first.** Wire formats, models, facets, deduplication, vote tally and thread assembly are written in Kotlin in `shared/`. iOS calls them through thin wrappers in `iOS/Redthat/SharedKMP.swift`; Android calls them directly. Only platform UI, secure storage and system integration stay native.
+1. **Shared core first.** Wire formats, models, facets, deduplication, vote tally and thread assembly are written in Kotlin in `shared/`. iOS calls them through thin wrappers in `iOS/Needle/SharedKMP.swift`; Android calls them directly. Only platform UI, secure storage and system integration stay native.
 2. **Platform fidelity.** SwiftUI on iOS and Material 3 on Android, each following its own conventions.
 3. **Honest stubs.** Anything unimplemented says so in the UI or returns an error. Never fake success.
 4. **Secrets.** Sign-in is OAuth with DPoP, never an app password. Tokens, DPoP keys and PKCE state live only in the Keychain or Android Keystore.

@@ -16,7 +16,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "redthat-android"
+rootProject.name = "needle-android"
 include(":app")
 include(":shared")
 

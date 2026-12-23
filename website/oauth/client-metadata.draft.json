@@ -1,9 +1,9 @@
 {
-  "client_id": "https://redthat.ewancroft.uk/client-metadata.json",
-  "client_name": "Redthat client (working title)",
-  "client_uri": "https://redthat.ewancroft.uk",
+  "client_id": "https://needle.ewancroft.uk/client-metadata.json",
+  "client_name": "Needle",
+  "client_uri": "https://needle.ewancroft.uk",
   "application_type": "native",
-  "redirect_uris": ["uk.ewancroft.redthat:/callback"],
+  "redirect_uris": ["uk.ewancroft.needle:/callback"],
   "scope": "atproto blob:image/* include:at.redth.authParticipate include:org.atgrp.authParticipate",
   "grant_types": ["authorization_code", "refresh_token"],
   "response_types": ["code"],

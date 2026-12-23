@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Redthat</string>
+    <string name="app_name">Needle</string>
     <string name="not_built_title">Not built yet</string>
     <string name="not_built_body">Signing in and reading circles are not implemented in this version.</string>
     <string name="scopes_heading">Planned permissions</string>

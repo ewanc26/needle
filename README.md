@@ -1,6 +1,6 @@
-# Redthat client (working title)
+# Needle
 
-A native client for [redthat](https://redth.at), a community discussion site on AT Protocol, for iOS and Android. It is an independent project, not affiliated with redthat. The name is provisional.
+A native client for [redthat](https://redth.at), a community discussion site on AT Protocol, for iOS and Android. It is an independent project, not affiliated with redthat.
 
 **Status: scaffold.** The shared core can decode forum records, count votes and assemble comment threads. Neither app can sign in or read a circle yet.
 
@@ -20,14 +20,14 @@ Android needs `Android/local.properties` with `sdk.dir`, and JDK 17 or later.
 cd Android
 ./gradlew :shared:jvmTest      # `./gradlew test` does not run these
 ./gradlew :app:assembleDebug
-./gradlew :shared:assembleRedthatSharedReleaseXCFramework
+./gradlew :shared:assembleNeedleSharedReleaseXCFramework
 ```
 
 Build the XCFramework before opening the iOS project. It is not committed.
 
 ```bash
 cd iOS
-xcodebuild -project Redthat.xcodeproj -scheme Redthat \
+xcodebuild -project Needle.xcodeproj -scheme Needle \
   -destination 'generic/platform=iOS Simulator' build
 ```
 
