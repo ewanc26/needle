@@ -5,6 +5,14 @@ struct CircleView: View {
     @State private var model = CircleModel()
 
     var body: some View {
+        // Outside the NavigationStack, so that it stays put on every screen.
+        VStack(spacing: 0) {
+            AlphaBanner()
+            screens
+        }
+    }
+
+    private var screens: some View {
         NavigationStack {
             List {
                 Section {

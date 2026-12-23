@@ -10,12 +10,14 @@
 		0AAE99E129C9C747B4E8A74F /* SharedKMP.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3ECC3E1118DC3EBD87530AC4 /* SharedKMP.swift */; };
 		47CCAB2E408A249E2F9CE95E /* NeedleApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4B73DC24011BAD85A0C3133 /* NeedleApp.swift */; };
 		5949CFE572827B05E2981A65 /* CircleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62A2D565A612DBE14964DE6D /* CircleView.swift */; };
+		A2436A5DE311C1B9B1D7119F /* AlphaBanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2577819BFBA861359131E345 /* AlphaBanner.swift */; };
 		B0EDC5F7ED1D55CF8F228453 /* ThreadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 699F1A1AC65BC2297CC18FF4 /* ThreadView.swift */; };
 		B1B6A0D8A554B44C4BA52152 /* NeedleShared.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = E386E90A291A10A1AB6373C4 /* NeedleShared.xcframework */; };
 		D653FC0AB891D7F7FF5A75B9 /* CircleModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC9E7396266FB938A181327A /* CircleModel.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		2577819BFBA861359131E345 /* AlphaBanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlphaBanner.swift; sourceTree = "<group>"; };
 		3716518356DDC96675A8C583 /* Needle.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Needle.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		3ECC3E1118DC3EBD87530AC4 /* SharedKMP.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedKMP.swift; sourceTree = "<group>"; };
 		62A2D565A612DBE14964DE6D /* CircleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CircleView.swift; sourceTree = "<group>"; };
@@ -68,6 +70,7 @@
 		CBC311A3D7236D6C368DC071 /* Needle */ = {
 			isa = PBXGroup;
 			children = (
+				2577819BFBA861359131E345 /* AlphaBanner.swift */,
 				9407155FED803B45C2AA2224 /* Info.plist */,
 				D4B73DC24011BAD85A0C3133 /* NeedleApp.swift */,
 				3ECC3E1118DC3EBD87530AC4 /* SharedKMP.swift */,
@@ -140,6 +143,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A2436A5DE311C1B9B1D7119F /* AlphaBanner.swift in Sources */,
 				D653FC0AB891D7F7FF5A75B9 /* CircleModel.swift in Sources */,
 				5949CFE572827B05E2981A65 /* CircleView.swift in Sources */,
 				47CCAB2E408A249E2F9CE95E /* NeedleApp.swift in Sources */,
