@@ -22,3 +22,4 @@ website/.env.*
 .env
 .env.*
 .aiab/
+state/
