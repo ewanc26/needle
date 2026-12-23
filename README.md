@@ -2,11 +2,11 @@
 
 A native client for [redthat](https://redth.at), a community discussion site on AT Protocol, for iOS and Android. It is an independent project, not affiliated with redthat.
 
-**Status: scaffold.** The shared core can decode forum records, count votes and assemble comment threads. Neither app can sign in or read a circle yet.
+**Status: scaffold.** The shared core can read a public circle anonymously, count votes and assemble comment threads. The apps do not use it yet, and cannot sign in.
 
 | Directory | Purpose |
 |-----------|---------|
-| `shared/` | Kotlin Multiplatform core: identifiers, URIs, record decoding, facets, vote tally, thread assembly |
+| `shared/` | Kotlin Multiplatform core: identifiers, URIs, record decoding, facets, vote tally, thread assembly, anonymous circle reading |
 | `iOS/` | SwiftUI app (placeholder screen) |
 | `Android/` | Compose app (placeholder screen) and the only Gradle root |
 | `website/` | SvelteKit placeholder and a draft of the OAuth client metadata |
@@ -19,6 +19,8 @@ Android needs `Android/local.properties` with `sdk.dir`, and JDK 17 or later.
 ```bash
 cd Android
 ./gradlew :shared:jvmTest      # `./gradlew test` does not run these
+./gradlew :shared:iosSimulatorArm64Test
+./gradlew :shared:readCircle  # uses the network: reads the two reference circles
 ./gradlew :app:assembleDebug
 ./gradlew :shared:assembleNeedleSharedReleaseXCFramework
 ```

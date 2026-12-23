@@ -6,7 +6,7 @@ Researched 23 December 2026. The app is called Needle (Ewan's decision, 23 Decem
 
 | Inkwell | Here | Difference |
 |---------|------|------------|
-| `shared/`, `InkwellShared` | `shared/`, `NeedleShared` | No networking yet. The XCFramework is built, not committed. No Intel simulator slice. |
+| `shared/`, `InkwellShared` | `shared/`, `NeedleShared` | Networking is read-only and anonymous. The XCFramework is built, not committed. No Intel simulator slice. |
 | `uk.ewancroft.inkwell.shared` | `uk.ewancroft.needle.shared` | |
 | `SharedKMP.swift` | `iOS/Needle/SharedKMP.swift` | Same rule: wrappers only. |
 | iOS bundle `uk.ewancroft.Inkwell` | `uk.ewancroft.Needle` | |
@@ -31,16 +31,37 @@ Checked against `com.atproto.lexicon.schema` records in the authority repos.
 
 ## Reading
 
-**Reading a public circle's records needs a space credential.** The public repos of both reference circles list only `org.atgrp.declaration`. `com.atproto.space.listRecords` on the group host answers `401 MissingJwt, missing space credential`, and the author's PDS answers `401 AuthMissing`. Whether a credential can be had without an account was not tested.
+**A public circle can be read with no account.** Needle does this in `shared/.../space/`, following [proposal 0016](https://github.com/bluesky-social/proposals/tree/main/0016-permissioned-data):
 
-How redthat's web client reads, from its published bundle:
+1. Resolve the circle's handle to its DID and PDS, and check the DID document claims the handle.
+2. `POST com.atproto.space.authorizeSpaceSync` to that PDS with the space URI and a fresh P-256 `did:key`. With `publicRead`, no delegation token or client attestation is needed. The answer is a credential that lasts ten minutes. This is the only `POST`; the optional `notify` field is never sent, so nothing is registered.
+3. `listWriters` on the same host, then `listRecords` on each writer's own PDS. Each request carries the credential and an RFC 9421 signature naming the repo asked for.
 
-- Home, circle list, circle and post pages come from redth.at's own `/api/*` JSON routes. These are undocumented and disallowed to crawlers in `robots.txt`, so this project does not depend on them.
-- For closed circles the browser assembles the circle itself: a delegation token from your PDS, a space credential, a list of writers from the group host, then each writer's records from their PDS.
+The group's name, description and join policy come from its `org.atgrp.meta` space; topics, posts, comments, votes and removals from `at.redth.forum`. redthat's web client calls the same methods.
 
-The second path is what `Forum.assemble` is shaped for: one `WriterRepo` per writer. It suits single circles. A combined feed across many circles would be expensive on a phone.
+Verified on 23 December 2026 against `celtic-languages.redth.at` and `news.redth.at`, from the JVM, and against `news.redth.at` from the iOS simulator. Neither had comments or removals, so those paths are covered by fixtures only. Repeat with `./gradlew :shared:readCircle`, which prints counts only.
 
-Space record URIs look like `at:space/<group DID>/at.redth.forum/self/<author DID>/<collection>/<rkey>`. **This form was read from redthat's client and not confirmed against a specification**; the local `atproto` checkout (2 October 2026) has no space syntax.
+Space record URIs are `at:space/<group DID>/at.redth.forum/self/<author DID>/<collection>/<rkey>`, as the proposal defines.
+
+Limits:
+
+- **One circle at a time.** A read costs a DID lookup and at least one request per writer. A combined feed across many circles would be expensive on a phone.
+- **No circle discovery.** Nothing in the protocol lists circles. redthat's lists come from its own `/api/*` routes, which are undocumented and disallowed to crawlers, so Needle does not use them.
+- **Closed circles** need a signed-in reader and a delegation token. Not built. `org.atgrp.members` answered `SpaceNotFound` to an anonymous request.
+- **Commits are not verified.** Records are trusted from each writer's PDS over TLS. Checking them needs the set-hash and MAC steps in the proposal.
+- **Blobs** (avatars and pictures) are not fetched, and authors are DIDs without handles.
+- **Public addresses.** Servers named by DID documents must be `https` hostnames, and redirects are refused. A hostname resolving to a private address is not detected.
+- **The protocol is still moving.** Proposal 0016 is new and its method names have already changed once. Expect to follow it.
+
+## Is there an official app?
+
+**Yes, for iPhone.** Checked from public sources on 23 December 2026:
+
+- [redthat's privacy policy](https://redth.at/privacy), dated 21 December 2026, covers "the website at redth.at and the redthat app for iPhone", says it is made by Brooke, and says "The app comes from Apple's App Store and TestFlight".
+- [redthat's support page](https://redth.at/support) refers to notification settings in iPhone Settings.
+- `https://redth.at/oauth/app` redirects to `at.redth:/oauth/callback`, and the site's OAuth client metadata lists it.
+
+Not found: an App Store listing (iTunes search for "redthat" and lookup of `at.redth`, GB and US), a TestFlight link, an Android app (Google Play search, and no mention on the two pages above), or a source repository (GitHub search). So whether the iPhone app is released or still in testing is unknown.
 
 ## Behaviour worth matching
 
@@ -70,9 +91,8 @@ The custom URL scheme must be the `client_id` host reversed, so `needle.ewancrof
 
 ## Open questions
 
-1. **Is there already an official app?** redthat's client metadata lists `https://redth.at/oauth/app`, which redirects to `at.redth:/oauth/callback`. Worth asking its makers before going further.
-2. **How should the app read?** Direct space reads only, ask redthat for a supported read API, or run our own appview. Combined feeds and circle discovery depend on this.
-3. **Can a signed-out person browse?** Not found. Whether a space credential can be had without an account was not tested.
-4. **Do the SDKs cope?** Whether ATProtoKit and atproto-kotlin support permissioned spaces was not checked, nor which PDSes do.
-5. **Domain.** `needle.ewancroft.uk` is a placeholder. The custom URL scheme depends on it, and nothing is set up there.
-6. **App Store exception.** Inkwell adds one to the AGPL. This project does not; add it before accepting outside contributions if store distribution is wanted.
+1. **What is Needle for, given an official iPhone app?** An Android client is the obvious gap, and an open-source one another. Worth asking Brooke before going further, including whether an Android app is planned.
+2. **How should combined feeds and discovery work?** Single public circles can be read directly. Anything across circles needs a supported API from redthat or our own appview.
+3. **Do the SDKs cope with signing in?** Whether ATProtoKit and atproto-kotlin support `space:` scopes and `getDelegationToken` was not checked, nor which PDSes do.
+4. **Domain.** `needle.ewancroft.uk` is a placeholder. The custom URL scheme depends on it, and nothing is set up there.
+5. **App Store exception.** Inkwell adds one to the AGPL. This project does not; add it before accepting outside contributions if store distribution is wanted.

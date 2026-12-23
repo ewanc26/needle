@@ -10,7 +10,7 @@ Guidance for AI coding agents working on this project. It follows the convention
 4. **Secrets.** Sign-in is OAuth with DPoP, never an app password. Tokens, DPoP keys and PKCE state live only in the Keychain or Android Keystore.
 5. **Protocol truth.** Check lexicons against the authority repo, not memory. Record what is unverified in `docs/ARCHITECTURE.md`.
 6. **Untrusted records.** Decode tolerantly, check that references stay inside their circle, and only follow web links.
-7. **No writes to real circles in tests.** `celtic-languages.redth.at` and `news.redth.at` are read-only references. Tests use hand-written fixtures and no network. Do not commit other people's posts.
+7. **No writes to real circles in tests.** `celtic-languages.redth.at` and `news.redth.at` are read-only references. Tests use hand-written fixtures and no network. `:shared:readCircle` is a manual, anonymous read that prints counts only. Do not commit other people's posts.
 8. **Small files**, one responsibility each, under about 400 lines.
 
 Copy is British English, without em dashes.
