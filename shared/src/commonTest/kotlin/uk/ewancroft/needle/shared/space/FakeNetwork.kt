@@ -28,6 +28,7 @@ internal class FakeNetwork {
     var brokenWriters = setOf<String>()
     var missingRepos = setOf<String>()
     var circleIsWriter = false
+    var impostors = setOf<String>()
     var handleInDocument = HANDLE
     var redirectWriters = false
     private var issued = 0
@@ -52,11 +53,18 @@ internal class FakeNetwork {
         val repo = url.parameters["repo"]
         val space = url.parameters["space"].orEmpty()
         return when {
-            path == "atproto-did" -> respond(CELTIC)
+            path == "atproto-did" -> when {
+                url.host == HANDLE -> respond(CELTIC)
+                url.host in impostors -> respond("did:plc:someoneelse")
+                else -> respond("did:plc:${url.host.substringBefore('.')}")
+            }
             url.host == "plc.directory" -> {
                 val did = path
                 if (did == CELTIC) json(document(did, "groups.example.com", handleInDocument))
-                else json(document(did, "${did.substringAfterLast(':')}.example.com", "x.example.com"))
+                else {
+                    val name = did.substringAfterLast(':')
+                    json(document(did, "$name.example.com", "$name.example.org"))
+                }
             }
             path == "com.atproto.space.authorizeSpaceSync" -> if (closed) {
                 json("""{"error":"DelegationTokenRequired"}""", HttpStatusCode.BadRequest)

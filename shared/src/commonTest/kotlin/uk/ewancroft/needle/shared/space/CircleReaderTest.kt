@@ -29,6 +29,18 @@ class CircleReaderTest {
     }
 
     @Test
+    fun namesAnAuthorOnlyWhenTheHandleLeadsBack() = runTest {
+        assertEquals(mapOf(ALICE to "alice.example.org"), read().handles)
+        network.impostors = setOf("alice.example.org")
+        assertTrue(read().handles.isEmpty())
+    }
+
+    @Test
+    fun acceptsAHandleTypedWithAnAtSign() = runTest {
+        assertEquals("Test circle", CircleReader(network.client).read(" @$HANDLE ").info.name)
+    }
+
+    @Test
     fun onlyAsksForACredentialAndNeverForNotifications() = runTest {
         read()
         val posts = network.requests.filter { it.method != HttpMethod.Get }

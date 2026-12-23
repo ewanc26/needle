@@ -2,11 +2,15 @@ package uk.ewancroft.needle.shared.space
 
 import io.ktor.client.HttpClient
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import uk.ewancroft.needle.shared.CircleInfo
 import uk.ewancroft.needle.shared.Forum
 import uk.ewancroft.needle.shared.ForumSnapshot
@@ -22,6 +26,8 @@ data class CircleSnapshot(
     val unreadableWriters: List<String>,
     /** True if a size limit stopped the read before the end. */
     val truncated: Boolean,
+    /** Authors' handles by DID, for those whose handle leads back to them. */
+    val handles: Map<String, String>,
 )
 
 /**
@@ -40,7 +46,11 @@ class CircleReader internal constructor(client: HttpClient) {
     fun close() = http.close()
 
     @Throws(SpaceReadException::class, CancellationException::class)
-    suspend fun read(handle: String): CircleSnapshot {
+    suspend fun read(handle: String): CircleSnapshot = withContext(Dispatchers.Default) {
+        load(handle)
+    }
+
+    private suspend fun load(handle: String): CircleSnapshot {
         val circle = identity.resolveHandle(handle)
         fun session(type: String) =
             SpaceSession(http, circle.pds, circle.did, "at:space/${circle.did}/$type/self")
@@ -52,12 +62,20 @@ class CircleReader internal constructor(client: HttpClient) {
         val writers = forum.writers()
         val limit = Semaphore(6)
         var truncated = meta.truncated || writers.truncated
+        val accounts = mutableMapOf<String, Account>()
+        val accountsLock = Mutex()
         val results = coroutineScope {
             (writers.items + circle.did).distinct().map { did ->
                 async {
                     limit.withPermit {
                         did to try {
-                            val pds = if (did == circle.did) circle.pds else identity.account(did).pds
+                            val pds = if (did == circle.did) {
+                                circle.pds
+                            } else {
+                                identity.account(did)
+                                    .also { accountsLock.withLock { accounts[did] = it } }
+                                    .pds
+                            }
                             forum.records(did, pds)
                         } catch (e: SpaceReadException) {
                             // A group that has written nothing has no repo to list. A listed
@@ -76,9 +94,18 @@ class CircleReader internal constructor(client: HttpClient) {
         }
         truncated = truncated || results.any { it.second?.truncated == true }
         val repos = results.mapNotNull { (did, listing) -> listing?.let { WriterRepo(did, it.items) } }
+        val assembled = Forum.assemble(circle.did, repos)
+        val authors = (assembled.posts.map { it.authorDid } + assembled.comments.map { it.authorDid })
+            .toSet()
+        val handles = coroutineScope {
+            authors.mapNotNull { accounts[it] }.map { account ->
+                async { limit.withPermit { account.did to identity.verifiedHandle(account) } }
+            }.awaitAll()
+        }.mapNotNull { (did, name) -> name?.let { did to it } }.toMap()
         return CircleSnapshot(
             info = RecordDecoder.circleInfo(circle.did, meta.items),
-            forum = Forum.assemble(circle.did, repos),
+            forum = assembled,
+            handles = handles,
             unreadableWriters = results.filter { it.second == null }.map { it.first },
             truncated = truncated,
         )

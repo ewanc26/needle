@@ -51,18 +51,27 @@ internal class Identity(private val http: HttpClient, private val plcDirectory: 
 
     /** The DID for [handle], checked against the DID document's own claim to it. */
     suspend fun resolveHandle(handle: String): Account {
-        val name = handle.lowercase()
+        val name = handle.trim().removePrefix("@").lowercase()
+        val account = account(didFor(name))
+        if (name !in account.handles) throw SpaceReadException("handle and DID do not agree")
+        return account
+    }
+
+    /** The account's handle, only if that handle leads back to it. */
+    suspend fun verifiedHandle(account: Account): String? {
+        val claimed = account.handles.firstOrNull() ?: return null
+        return runCatchingRead { claimed.takeIf { didFor(it) == account.did } }
+    }
+
+    private suspend fun didFor(name: String): String {
         if (!isPublicHost(name)) throw SpaceReadException("not a handle")
-        val did = runCatchingRead { http.fetchText("https://$name/.well-known/atproto-did").trim() }
+        return runCatchingRead { http.fetchText("https://$name/.well-known/atproto-did").trim() }
             ?.takeIf(::isDid)
             ?: http.fetchObject(
                 "https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle?handle=" +
                     name.encodeURLParameter(),
-            )["did"].asText()
+            )["did"].asText()?.takeIf(::isDid)
             ?: throw SpaceReadException("handle does not resolve")
-        val account = account(did)
-        if (name !in account.handles) throw SpaceReadException("handle and DID do not agree")
-        return account
     }
 }
 
