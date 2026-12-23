@@ -8,7 +8,7 @@
 
 AIAB's PDS is the reference one (`@atproto/pds` 0.6.0 in the image AIAB pinned on 23 December 2026), and it serves permissioned spaces. So the spaces, policies, credentials and records are real.
 
-**It does show** that Needle's reader works against the reference PDS: handle and DID resolution, the space credential and request signatures, finding writers on a second PDS, decoding, vote tally, thread assembly, a `!hide` label from the circle, and refusal by a space that is not public.
+**It does show** that Needle's reader works against the reference PDS: handle and DID resolution, the space credential and request signatures, finding writers on a second PDS, decoding, vote tally, thread assembly, following one writer's records past the first page, a `!hide` label from the circle, and refusal by a space that is not public.
 
 **It does not show** anything about redthat's own layer, none of which is in AIAB:
 
@@ -17,7 +17,7 @@ AIAB's PDS is the reference one (`@atproto/pds` 0.6.0 in the image AIAB pinned o
 - The spaces use the stock `memberspace` policy, open to public writes. redthat's own policy and moderation are not reproduced.
 - There is no redthat AppView or web API, and no stand-in for one.
 - Needle cannot write, so the seeder writes. No Needle write path is tested.
-- Paging, credential renewal and takedown of posts are still only covered by fixtures.
+- Only record listing is paged here. Paging through writers, credential renewal and takedown of posts are still only covered by fixtures.
 - Only the JVM is tested. The iOS and Android apps cannot be pointed at a sandbox.
 
 ## Bring up a sandbox
@@ -55,16 +55,16 @@ cd Android
 NEEDLE_AIAB_STATE="$HOME/needle-aiab/state" ./gradlew :shared:jvmTest
 ```
 
-Without `NEEDLE_AIAB_STATE` the three sandbox tests are skipped. With it set, a sandbox that is missing or unreachable fails them.
+Without `NEEDLE_AIAB_STATE` the four sandbox tests are skipped. With it set, a sandbox that is missing or unreachable fails them.
 
 The harness writes to the four seeded accounts:
 
 | Account | Part |
 |---------|------|
 | first on the first PDS | the circle: its profile, topics, a post, a vote and a removal |
-| second on the first PDS | a post, a nested comment and a vote |
-| first on the second PDS | a post, comments and votes |
-| second on the second PDS | owns a circle that is not public |
+| second on the first PDS | a post, a nested comment and votes |
+| first on the second PDS | a post, comments and a vote |
+| second on the second PDS | owns a circle that is not public, and writes 101 posts into the public one, to need a second page |
 
 Records have fixed keys, so seeding again is safe.
 
@@ -91,7 +91,7 @@ There is no PDS setting, because the reader takes each PDS from the account's DI
 
 ## Safety
 
-- Credentials are read from `state/accounts.json` when the tests run. They are not printed, copied or committed.
+- Credentials are read from `state/accounts.json` when the tests run. They are not printed, copied or committed, and a file that will not parse is reported by path only.
 - The client refuses any host outside the sandbox's domain, and the domain must end in `.test`. A sandbox run cannot reach production, and no production account is used.
 - Only the public `root.crt` is read. Leave `root.key` where it is.
 
