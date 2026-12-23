@@ -15,6 +15,8 @@ Guidance for AI coding agents working on this project. It follows the convention
 
 Copy is British English, without em dashes.
 
+Needle is early alpha. Keep the notice in the README, the docs, the website and the banner above every app screen, and promise no stability anywhere, until Ewan says otherwise.
+
 ## Checks
 
 Any change under `shared/` needs `./gradlew :shared:jvmTest` from `Android/`, and a rebuilt XCFramework before an iOS build means anything. See the README for the other builds.

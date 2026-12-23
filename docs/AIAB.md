@@ -1,5 +1,7 @@
 # Testing against Atmosphere in a Box
 
+**Early alpha.** Needle and redthat are both early alpha. This harness, its settings and the records it writes may break or change without notice, and a passing run does not make Needle ready to rely on.
+
 [Atmosphere in a Box](https://tangled.org/kandake.africa/atmosphereinabox) (AIAB) is a private AT Protocol network on your own machine. Needle's JVM harness seeds a made-up circle into it and reads it back with the same reader the apps use.
 
 ## What this proves, and what it does not

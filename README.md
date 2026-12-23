@@ -1,8 +1,14 @@
 # Needle
 
+> **Early alpha. Not ready for general use. Do not rely on it.**
+>
+> Needle is unfinished, and so is redthat, which is itself in early alpha. Features, data formats,
+> lexicon handling and APIs may break or change without notice. Circles and posts may behave
+> unexpectedly. There is no promise of stability or compatibility.
+
 A native client for [redthat](https://redth.at), a community discussion site on AT Protocol, for iOS and Android. It is an independent project, not affiliated with redthat.
 
-**Status: scaffold.** The shared core can read a public circle anonymously, count votes and assemble comment threads. Both apps can open a public circle by handle and show its posts and comments. They cannot sign in, vote or post.
+**So far:** the shared core can read a public circle anonymously, count votes and assemble comment threads. Both apps can open a public circle by handle and show its posts and comments. They cannot sign in, vote or post.
 
 | Directory | Purpose |
 |-----------|---------|

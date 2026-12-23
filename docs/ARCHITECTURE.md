@@ -1,5 +1,13 @@
 # Architecture note
 
+> **Early alpha. Not ready for general use. Do not rely on it.**
+>
+> Needle is unfinished, and so is redthat, which is itself in early alpha. Features, data formats,
+> lexicon handling and APIs may break or change without notice. Circles and posts may behave
+> unexpectedly. There is no promise of stability or compatibility.
+>
+> Everything below describes the code and the protocol as they stood on the date given, not a commitment.
+
 Researched 23 December 2026. The app is called Needle (Ewan's decision, 23 December 2026). "redthat" and "redth.at" below mean the service and its lexicons.
 
 ## From Inkwell to here
