@@ -71,6 +71,12 @@ struct PostSummary: View {
             Text("\(post.author) · ^[\(post.score) point](inflect: true) · ^[\(post.commentCount) comment](inflect: true)")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            if post.imageCount > 0 {
+                Text("^[\(post.imageCount) picture](inflect: true) not shown").font(.footnote)
+            }
+            if post.hasUnsupportedEmbed {
+                Text("Attachment not shown").font(.footnote)
+            }
         }
     }
 }
