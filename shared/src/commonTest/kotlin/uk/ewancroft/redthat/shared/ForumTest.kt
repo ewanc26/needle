@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 class ForumTest {
     private fun topics(name: String) =
@@ -26,19 +27,25 @@ class ForumTest {
     }
 
     @Test
-    fun aLaterNegationLiftsARemovalWhateverTheOrder() {
-        fun dated(rkey: String, neg: Boolean, day: Int) = record(
-            Nsid.LABEL, rkey,
-            """{"uri":"$POST_URI","val":"!hide","neg":$neg,"cts":"2026-12-0${day}T00:00:00Z"}""",
+    fun anExpiredRemovalNoLongerApplies() {
+        val hide = record(
+            Nsid.LABEL, "a",
+            """{"uri":"$POST_URI","val":"!hide","cts":"$WHEN","exp":"2026-12-05T00:00:00Z"}""",
         )
-        val labels = listOf(dated("a", false, 1), dated("b", true, 2))
-        for (input in listOf(labels, labels.reversed())) {
-            val snapshot = Forum.assemble(
-                CELTIC,
-                listOf(WriterRepo(CELTIC, input), WriterRepo(ALICE, listOf(post("p1")))),
-            )
-            assertEquals(listOf(POST_URI), snapshot.posts.map { it.uri })
-        }
+        val repos = listOf(WriterRepo(CELTIC, listOf(hide)), WriterRepo(ALICE, listOf(post("p1"))))
+        fun posts(now: String) = Forum.assemble(CELTIC, repos, Instant.parse(now)).posts.size
+        assertEquals(0, posts("2026-12-04T00:00:00Z"))
+        assertEquals(1, posts("2026-12-06T00:00:00Z"))
+    }
+
+    @Test
+    fun dropsAReplyWhoseParentIsAnotherPost() {
+        val other = uri(ALICE, Nsid.POST, "p2")
+        val snapshot = Forum.assemble(
+            CELTIC,
+            listOf(WriterRepo(BOB, listOf(comment("c1", parent = other), comment("c2", POST_URI)))),
+        )
+        assertEquals(listOf(uri(BOB, Nsid.COMMENT, "c2")), snapshot.comments.map { it.uri })
     }
 
     @Test

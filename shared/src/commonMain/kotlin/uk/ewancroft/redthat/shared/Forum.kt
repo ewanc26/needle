@@ -1,5 +1,6 @@
 package uk.ewancroft.redthat.shared
 
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 /** Everything one member's repo holds in a circle's forum space. */
@@ -23,12 +24,17 @@ object Forum {
      * circle are dropped, and topics and removals count only from the circle's
      * own repo. Removed posts are left out; removed comments stay listed in
      * [ForumSnapshot.removed] so that [ThreadBuilder] can keep their replies.
+     * A removal is lifted by deleting its label record, or when its `exp` passes.
      */
-    fun assemble(circleDid: String, repos: List<WriterRepo>): ForumSnapshot {
+    fun assemble(
+        circleDid: String,
+        repos: List<WriterRepo>,
+        now: Instant = Clock.System.now(),
+    ): ForumSnapshot {
         val posts = mutableMapOf<String, Post>()
         val comments = mutableMapOf<String, Comment>()
         val votes = mutableListOf<Vote>()
-        val labels = mutableListOf<Label>()
+        val removed = mutableSetOf<String>()
         var topics: Topics? = null
 
         fun inCircle(uri: String, vararg collections: String): Boolean {
@@ -49,19 +55,17 @@ object Forum {
                     Nsid.COMMENT -> RecordDecoder.comment(record, uri, repo.did)
                         ?.takeIf {
                             inCircle(it.rootUri, Nsid.POST) &&
-                                inCircle(it.parentUri, Nsid.POST, Nsid.COMMENT)
+                                (it.parentUri == it.rootUri || inCircle(it.parentUri, Nsid.COMMENT))
                         }
                         ?.let { comments[uri] = it }
                     Nsid.VOTE -> RecordDecoder.vote(record, repo.did)
                         ?.takeIf { inCircle(it.subjectUri, Nsid.POST, Nsid.COMMENT) }
                         ?.let { votes += it }
                     Nsid.TOPICS -> if (fromCircle) RecordDecoder.topics(record)?.let { topics = it }
-                    Nsid.LABEL -> if (fromCircle) label(record)?.let { labels += it }
+                    Nsid.LABEL -> if (fromCircle) removal(record, now)?.let { removed += it }
                 }
             }
         }
-        val removed = removals(labels)
-
         return ForumSnapshot(
             circleDid = circleDid,
             topics = topics,
@@ -73,26 +77,12 @@ object Forum {
         )
     }
 
-    private data class Label(
-        val uri: String,
-        val value: String,
-        val negated: Boolean,
-        val createdAt: Instant?,
-        val recordKey: String,
-    )
-
-    private fun label(record: RawRecord): Label? {
-        val uri = record.value["uri"].asString() ?: return null
-        val value = record.value["val"].asString()?.takeIf { it in REMOVAL_LABELS } ?: return null
-        val createdAt = record.value["cts"].asString()?.let { Instant.parseOrNull(it) }
-        val negated = record.value["neg"].toString() == "true"
-        return Label(uri, value, negated, createdAt, record.recordKey)
+    /** The URI a `com.atproto.label.record` takes down at [now], if it does. */
+    private fun removal(record: RawRecord, now: Instant): String? {
+        val value = record.value["val"].asString()
+        if (value !in REMOVAL_LABELS) return null
+        val expires = record.value["exp"].asString()?.let { Instant.parseOrNull(it) }
+        if (expires != null && expires <= now) return null
+        return record.value["uri"].asString()
     }
-
-    // The latest label for a subject and value wins, so a negation lifts it.
-    private fun removals(labels: List<Label>): Set<String> =
-        labels.groupBy { it.uri to it.value }.values
-            .map { same -> same.maxWith(compareBy<Label> { it.createdAt }.thenBy { it.recordKey }) }
-            .filterNot { it.negated }
-            .mapTo(mutableSetOf()) { it.uri }
 }

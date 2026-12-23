@@ -31,7 +31,7 @@ Checked against `com.atproto.lexicon.schema` records in the authority repos.
 
 ## Reading
 
-**A public circle cannot be read anonymously over AT Protocol.** The public repos of both reference circles list only `org.atgrp.declaration`. `com.atproto.space.listRecords` on the group host answers `401 MissingJwt, missing space credential`, and the author's PDS answers `401 AuthMissing`.
+**Reading a public circle's records needs a space credential.** The public repos of both reference circles list only `org.atgrp.declaration`. `com.atproto.space.listRecords` on the group host answers `401 MissingJwt, missing space credential`, and the author's PDS answers `401 AuthMissing`. Whether a credential can be had without an account was not tested.
 
 How redthat's web client reads, from its published bundle:
 
@@ -51,6 +51,8 @@ The shared core does:
 - `topic` merged with `topics`.
 - Comments show at most four images. The lexicon says "at most four" but references a shape allowing eight.
 - Comments sorted by new, old or top.
+- A reply's parent must be its root post or a comment in the circle.
+- A `!hide` or `!takedown` label record applies until it is deleted or its `exp` passes. The published `com.atproto.label.record` has no negation field. redthat's web client ignores `exp`, so an expired removal would differ. The label's optional `cid` is ignored: the whole record is removed.
 
 It does not yet do redthat's other orders, as observed in its web client:
 
