@@ -37,11 +37,11 @@ data class CircleSnapshot(
  * Records are taken from each writer's PDS over TLS; repo commits are not
  * verified.
  */
-class CircleReader internal constructor(client: HttpClient) {
+class CircleReader internal constructor(client: HttpClient, endpoints: Endpoints = Endpoints.PRODUCTION) {
     constructor() : this(HttpClient())
 
     private val http = client.hardened()
-    private val identity = Identity(http, "https://plc.directory")
+    private val identity = Identity(http, endpoints)
 
     fun close() = http.close()
 

@@ -32,6 +32,8 @@ internal class FakeNetwork {
     var impostors = setOf<String>()
     var handleInDocument = HANDLE
     var redirectWriters = false
+    var plcHost = "plc.directory"
+    var noWellKnown = false
     private var issued = 0
 
     val client = HttpClient(MockEngine { answer(it) })
@@ -54,12 +56,14 @@ internal class FakeNetwork {
         val repo = url.parameters["repo"]
         val space = url.parameters["space"].orEmpty()
         return when {
+            path == "atproto-did" && noWellKnown -> respond("", HttpStatusCode.NotFound)
+            path == "com.atproto.identity.resolveHandle" -> json("""{"did":"$CELTIC"}""")
             path == "atproto-did" -> when {
                 url.host == HANDLE -> respond(CELTIC)
                 url.host in impostors -> respond("did:plc:someoneelse")
                 else -> respond("did:plc:${url.host.substringBefore('.')}")
             }
-            url.host == "plc.directory" -> {
+            url.host == plcHost -> {
                 val did = path
                 if (did == CELTIC) json(document(did, "groups.example.com", handleInDocument))
                 else {

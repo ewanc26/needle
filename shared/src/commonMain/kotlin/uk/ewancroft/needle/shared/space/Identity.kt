@@ -29,11 +29,11 @@ internal fun safeOrigin(endpoint: String): String? {
 
 internal data class Account(val did: String, val pds: String, val handles: List<String>)
 
-internal class Identity(private val http: HttpClient, private val plcDirectory: String) {
+internal class Identity(private val http: HttpClient, private val endpoints: Endpoints) {
     suspend fun account(did: String): Account {
         val url = when {
             !isDid(did) -> null
-            did.startsWith("did:plc:") -> "$plcDirectory/$did"
+            did.startsWith("did:plc:") -> "${endpoints.plcDirectory}/$did"
             did.startsWith("did:web:") -> did.removePrefix("did:web:")
                 .takeIf(::isPublicHost)?.let { "https://$it/.well-known/did.json" }
             else -> null
@@ -68,7 +68,7 @@ internal class Identity(private val http: HttpClient, private val plcDirectory: 
         return runCatchingRead { http.fetchText("https://$name/.well-known/atproto-did").trim() }
             ?.takeIf(::isDid)
             ?: http.fetchObject(
-                "https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle?handle=" +
+                "${endpoints.handleResolver}/xrpc/com.atproto.identity.resolveHandle?handle=" +
                     name.encodeURLParameter(),
             )["did"].asText()?.takeIf(::isDid)
             ?: throw SpaceReadException("handle does not resolve")
