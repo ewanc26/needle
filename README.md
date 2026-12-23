@@ -8,6 +8,10 @@
 
 A native client for [redthat](https://redth.at), a community discussion site on AT Protocol, for iOS and Android. It is an independent project, not affiliated with redthat.
 
+## Name
+
+Needle is named for the thread. Redthat plays on the red thread, its discussions are threads, and its communities are circles. A needle pulls thread through cloth and joins pieces together, which felt right for a client built around following conversations in sewing circles.
+
 **So far:** the shared core can read a public circle anonymously, count votes and assemble comment threads. Both apps can open a public circle by handle and show its posts and comments. They cannot sign in, vote or post.
 
 | Directory | Purpose |
