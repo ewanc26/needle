@@ -10,6 +10,8 @@ import uk.ewancroft.needle.shared.SpaceRecordUri
 
 private const val WHEN = "2026-12-01T12:00:00.000Z"
 private const val LATER = "2026-12-01T13:00:00.000Z"
+/** One more than the reader asks for in a page. */
+private const val PAGED_POSTS = 101
 
 /**
  * A made-up circle written into a sandbox. An ordinary account stands in for the
@@ -27,7 +29,7 @@ internal class TestCircle(sandbox: AiabSandbox) {
     val near = SandboxWriter(sandbox, accounts[0][1])
     /** On another PDS, so its records have to be found across servers. */
     val far = SandboxWriter(sandbox, accounts[1][0])
-    /** Owns a circle that is not public. */
+    /** Owns a circle that is not public, and writes many posts into the public one. */
     val closed = SandboxWriter(sandbox, accounts[1][1])
 
     private val forum = "at:space/${circle.account.did}/${Nsid.FORUM_SPACE}/self"
@@ -41,6 +43,11 @@ internal class TestCircle(sandbox: AiabSandbox) {
     val reply get() = uri(far, Nsid.COMMENT, "needle-reply")
     val nested get() = uri(near, Nsid.COMMENT, "needle-nested")
     val hidden get() = uri(far, Nsid.COMMENT, "needle-hidden")
+
+    /** Enough posts from one writer that listing them takes a second page. */
+    val paged get() = (1..PAGED_POSTS).map { uri(closed, Nsid.POST, pagedKey(it)) }
+
+    private fun pagedKey(number: Int) = "needle-page-$number"
 
     fun seed() {
         val meta = "at:space/${circle.account.did}/${Nsid.GROUP_META_SPACE}/self"
@@ -63,6 +70,8 @@ internal class TestCircle(sandbox: AiabSandbox) {
         post(circle, "needle-notice", "From the circle itself", WHEN)
         post(near, "needle-near", "From the same PDS", WHEN)
         post(far, "needle-far", "From another PDS", LATER)
+
+        for (number in 1..PAGED_POSTS) post(closed, pagedKey(number), "Page filler $number", WHEN)
 
         comment(far, "needle-reply", nearPost, nearPost, "A reply")
         comment(near, "needle-nested", nearPost, reply, "A reply to the reply")
