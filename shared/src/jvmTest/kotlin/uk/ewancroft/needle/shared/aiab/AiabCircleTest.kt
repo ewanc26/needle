@@ -83,6 +83,16 @@ class AiabCircleTest {
     }
 
     @Test
+    fun followsAWritersRecordsPastTheFirstPage() {
+        val test = sandbox()
+        val snapshot = test.read(test.circle.circle)
+
+        val read = snapshot.forum.posts.map { it.uri }.toSet()
+        assertEquals(emptyList(), test.circle.paged.filterNot { it in read })
+        assertFalse(snapshot.truncated)
+    }
+
+    @Test
     fun isRefusedByACircleThatIsNotPublic() {
         val test = sandbox()
         val refusal = assertFailsWith<SpaceReadException> { test.read(test.circle.closed) }
