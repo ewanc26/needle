@@ -1,5 +1,7 @@
 package uk.ewancroft.redthat.shared
 
+import kotlin.time.Instant
+
 /** Everything one member's repo holds in a circle's forum space. */
 data class WriterRepo(val did: String, val records: List<RawRecord>)
 
@@ -26,7 +28,7 @@ object Forum {
         val posts = mutableMapOf<String, Post>()
         val comments = mutableMapOf<String, Comment>()
         val votes = mutableListOf<Vote>()
-        val removed = mutableSetOf<String>()
+        val labels = mutableListOf<Label>()
         var topics: Topics? = null
 
         fun inCircle(uri: String, vararg collections: String): Boolean {
@@ -54,15 +56,11 @@ object Forum {
                         ?.takeIf { inCircle(it.subjectUri, Nsid.POST, Nsid.COMMENT) }
                         ?.let { votes += it }
                     Nsid.TOPICS -> if (fromCircle) RecordDecoder.topics(record)?.let { topics = it }
-                    Nsid.LABEL -> if (fromCircle) {
-                        val label = record.value["val"].asString()
-                        val target = record.value["uri"].asString()
-                        val negated = record.value["neg"].toString() == "true"
-                        if (label in REMOVAL_LABELS && target != null && !negated) removed += target
-                    }
+                    Nsid.LABEL -> if (fromCircle) label(record)?.let { labels += it }
                 }
             }
         }
+        val removed = removals(labels)
 
         return ForumSnapshot(
             circleDid = circleDid,
@@ -74,4 +72,27 @@ object Forum {
             removed = removed,
         )
     }
+
+    private data class Label(
+        val uri: String,
+        val value: String,
+        val negated: Boolean,
+        val createdAt: Instant?,
+        val recordKey: String,
+    )
+
+    private fun label(record: RawRecord): Label? {
+        val uri = record.value["uri"].asString() ?: return null
+        val value = record.value["val"].asString()?.takeIf { it in REMOVAL_LABELS } ?: return null
+        val createdAt = record.value["cts"].asString()?.let { Instant.parseOrNull(it) }
+        val negated = record.value["neg"].toString() == "true"
+        return Label(uri, value, negated, createdAt, record.recordKey)
+    }
+
+    // The latest label for a subject and value wins, so a negation lifts it.
+    private fun removals(labels: List<Label>): Set<String> =
+        labels.groupBy { it.uri to it.value }.values
+            .map { same -> same.maxWith(compareBy<Label> { it.createdAt }.thenBy { it.recordKey }) }
+            .filterNot { it.negated }
+            .mapTo(mutableSetOf()) { it.uri }
 }

@@ -68,7 +68,8 @@ object ThreadBuilder {
             }
             // Walk back down from the post, a known ancestor, a gap or a loop.
             var above = uri
-            var depth = depths[uri] ?: 0
+            // A missing parent takes a level of its own, as a placeholder.
+            var depth = depths[uri] ?: if (uri != postUri && uri !in byUri) 1 else 0
             for (child in chain.asReversed()) {
                 var parent = above
                 if (depth >= MAX_DEPTH) {
@@ -84,7 +85,7 @@ object ThreadBuilder {
         return byUri.keys.associateWith { parents.getValue(it) }
     }
 
-    // Placeholders have no date, so they sort after real comments in date orders.
+    // Missing parents have no date, so they sort after real comments in date orders.
     private fun order(sort: CommentSort, byUri: Map<String, Comment>): Comparator<ThreadNode> {
         val oldest = compareBy<ThreadNode, Comment?>(
             nullsLast(compareBy<Comment> { it.createdAt }),

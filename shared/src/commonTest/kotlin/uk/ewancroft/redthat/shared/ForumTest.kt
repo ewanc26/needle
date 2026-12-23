@@ -26,6 +26,22 @@ class ForumTest {
     }
 
     @Test
+    fun aLaterNegationLiftsARemovalWhateverTheOrder() {
+        fun dated(rkey: String, neg: Boolean, day: Int) = record(
+            Nsid.LABEL, rkey,
+            """{"uri":"$POST_URI","val":"!hide","neg":$neg,"cts":"2026-12-0${day}T00:00:00Z"}""",
+        )
+        val labels = listOf(dated("a", false, 1), dated("b", true, 2))
+        for (input in listOf(labels, labels.reversed())) {
+            val snapshot = Forum.assemble(
+                CELTIC,
+                listOf(WriterRepo(CELTIC, input), WriterRepo(ALICE, listOf(post("p1")))),
+            )
+            assertEquals(listOf(POST_URI), snapshot.posts.map { it.uri })
+        }
+    }
+
+    @Test
     fun dropsRecordsThatPointAtAnotherCircle() {
         val elsewhere = uri(ALICE, Nsid.POST, "p1", circle = NEWS)
         val snapshot = Forum.assemble(
