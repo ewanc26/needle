@@ -1,15 +1,20 @@
 package uk.ewancroft.needle.shared.space
 
 import kotlinx.coroutines.runBlocking
+import uk.ewancroft.needle.shared.aiab.AiabSandbox
 
 private val REFERENCE_CIRCLES = arrayOf("celtic-languages.redth.at", "news.redth.at")
 
 /**
  * A manual check against real public circles, read-only and anonymous. Prints
  * counts, never anyone's posts. Run with `./gradlew :shared:readCircle`.
+ *
+ * With a sandbox configured it reads only there, and needs a handle in `--args`.
  */
 fun main(args: Array<String>) = runBlocking {
-    val reader = CircleReader()
+    val sandbox = AiabSandbox.fromEnvironment()
+    require(sandbox == null || args.isNotEmpty()) { "give a sandbox circle's handle in --args" }
+    val reader = sandbox?.reader() ?: CircleReader()
     for (handle in args.ifEmpty { REFERENCE_CIRCLES }) {
         val snapshot = reader.read(handle)
         println(
@@ -20,4 +25,5 @@ fun main(args: Array<String>) = runBlocking {
                 "unreadable=${snapshot.unreadableWriters.size} truncated=${snapshot.truncated}",
         )
     }
+    reader.close()
 }

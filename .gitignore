@@ -19,3 +19,6 @@ website/.svelte-kit/
 website/.vercel/
 website/.env
 website/.env.*
+.env
+.env.*
+.aiab/

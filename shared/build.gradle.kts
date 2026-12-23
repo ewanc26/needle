@@ -62,10 +62,17 @@ kotlin {
     }
 }
 
+// A sandbox is outside Gradle's view, so a run against one is never up to date.
+tasks.withType<Test>().configureEach {
+    val state = providers.environmentVariable("NEEDLE_AIAB_STATE").orElse("")
+    inputs.property("aiabState", state)
+    outputs.upToDateWhen { state.get().isEmpty() }
+}
+
 // Manual check against the real read-only reference circles. Not part of any test run.
 tasks.register<JavaExec>("readCircle") {
     group = "verification"
-    description = "Reads public circles anonymously and prints counts. Uses the network."
+    description = "Reads public circles anonymously and prints counts, from a sandbox if one is configured."
     val test = kotlin.jvm().compilations.getByName("test")
     classpath(test.output.allOutputs, test.runtimeDependencyFiles!!)
     mainClass.set("uk.ewancroft.needle.shared.space.ReadCircleKt")
