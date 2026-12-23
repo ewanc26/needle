@@ -1,0 +1,83 @@
+package uk.ewancroft.needle.shared.space
+
+import io.ktor.client.HttpClient
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import uk.ewancroft.needle.shared.CircleInfo
+import uk.ewancroft.needle.shared.Forum
+import uk.ewancroft.needle.shared.ForumSnapshot
+import uk.ewancroft.needle.shared.Nsid
+import uk.ewancroft.needle.shared.RawRecord
+import uk.ewancroft.needle.shared.RecordDecoder
+import uk.ewancroft.needle.shared.WriterRepo
+
+data class CircleSnapshot(
+    val info: CircleInfo,
+    val forum: ForumSnapshot,
+    /** Writers whose records could not be fetched, so the view is missing them. */
+    val unreadableWriters: List<String>,
+    /** True if a size limit stopped the read before the end. */
+    val truncated: Boolean,
+)
+
+/**
+ * Reads a public circle straight from the protocol: no account, no appview and
+ * no writes. Closed circles need a signed-in reader, which is not built.
+ *
+ * Records are taken from each writer's PDS over TLS; repo commits are not
+ * verified.
+ */
+class CircleReader internal constructor(client: HttpClient) {
+    constructor() : this(HttpClient())
+
+    private val http = client.hardened()
+    private val identity = Identity(http, "https://plc.directory")
+
+    fun close() = http.close()
+
+    @Throws(SpaceReadException::class, CancellationException::class)
+    suspend fun read(handle: String): CircleSnapshot {
+        val circle = identity.resolveHandle(handle)
+        fun session(type: String) =
+            SpaceSession(http, circle.pds, circle.did, "at:space/${circle.did}/$type/self")
+
+        // The group writes its own profile, so only its repo is read here.
+        val meta = session(Nsid.GROUP_META_SPACE).records(circle.did, circle.pds)
+
+        val forum = session(Nsid.FORUM_SPACE)
+        val writers = forum.writers()
+        val limit = Semaphore(6)
+        var truncated = meta.truncated || writers.truncated
+        val results = coroutineScope {
+            (writers.items + circle.did).distinct().map { did ->
+                async {
+                    limit.withPermit {
+                        did to try {
+                            val pds = if (did == circle.did) circle.pds else identity.account(did).pds
+                            forum.records(did, pds)
+                        } catch (e: SpaceReadException) {
+                            // A group that has written nothing has no repo to list.
+                            Listing<RawRecord>(emptyList(), false).takeIf { e.code == "RepoNotFound" }
+                        }
+                    }
+                }
+            }.awaitAll()
+        }
+        // Without the group's repo its removals are unknown, so show nothing.
+        if (results.any { it.first == circle.did && it.second == null }) {
+            throw SpaceReadException("could not read the circle's own records")
+        }
+        truncated = truncated || results.any { it.second?.truncated == true }
+        val repos = results.mapNotNull { (did, listing) -> listing?.let { WriterRepo(did, it.items) } }
+        return CircleSnapshot(
+            info = RecordDecoder.circleInfo(circle.did, meta.items),
+            forum = Forum.assemble(circle.did, repos),
+            unreadableWriters = results.filter { it.second == null }.map { it.first },
+            truncated = truncated,
+        )
+    }
+}

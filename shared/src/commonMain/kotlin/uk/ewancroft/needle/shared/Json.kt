@@ -12,4 +12,7 @@ internal fun JsonElement?.asArray(): List<JsonElement> = (this as? JsonArray).or
 
 internal fun JsonElement?.asString() = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
 
+/** As [asString], for the space package. */
+internal fun JsonElement?.asText() = asString()
+
 internal fun JsonElement?.asInt() = (this as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull

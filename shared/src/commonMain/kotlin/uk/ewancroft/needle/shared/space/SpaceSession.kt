@@ -1,0 +1,137 @@
+package uk.ewancroft.needle.shared.space
+
+import io.ktor.client.HttpClient
+import io.ktor.http.encodeURLParameter
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TimeSource
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import uk.ewancroft.needle.shared.RawRecord
+import uk.ewancroft.needle.shared.asArray
+import uk.ewancroft.needle.shared.asObject
+import uk.ewancroft.needle.shared.asText
+
+private const val MAX_WRITERS = 2000
+private const val MAX_RECORDS_PER_WRITER = 5000
+
+internal data class Listing<T>(val items: List<T>, val truncated: Boolean)
+
+/**
+ * Anonymous, read-only access to one public space (proposal 0016). No delegation
+ * token is sent, so this works only where the space has `publicRead`.
+ */
+internal class SpaceSession(
+    private val http: HttpClient,
+    private val host: String,
+    private val spaceDid: String,
+    private val space: String,
+) {
+    private class Pass(val credential: String, val key: SpaceKey, val issued: TimeSource.Monotonic.ValueTimeMark)
+
+    private val lock = Mutex()
+    private var pass: Pass? = null
+
+    // Credentials last ten minutes by default. Renew early, or when one is refused.
+    private suspend fun pass(refused: Pass? = null): Pass = lock.withLock {
+        pass?.takeIf { it !== refused && it.issued.elapsedNow() < 8.minutes } ?: run {
+            // Swift only catches declared exceptions, so a platform failure is wrapped.
+            val key = try {
+                newSpaceKey()
+            } catch (e: IllegalStateException) {
+                throw SpaceReadException("could not make a signing key: ${e.message}")
+            }
+            // No `notify`: that would register this device for write notifications.
+            val body = buildJsonObject {
+                put("space", space)
+                put("credentialKey", p256DidKey(key.publicPoint))
+            }
+            val issued = TimeSource.Monotonic.markNow()
+            val credential = http.fetchObject(
+                "$host/xrpc/com.atproto.space.authorizeSpaceSync",
+                jsonBody = body.toString(),
+            )["credential"].asText() ?: throw SpaceReadException("no credential in the answer")
+            Pass(credential, key, issued).also { pass = it }
+        }
+    }
+
+    private suspend fun query(
+        server: String,
+        method: String,
+        audience: String,
+        parameters: Map<String, String?>,
+    ): JsonObject {
+        val query = (mapOf("space" to space) + parameters).entries
+            .filter { it.value != null }
+            .joinToString("&") { "${it.key}=${it.value!!.encodeURLParameter()}" }
+        val url = "$server/xrpc/com.atproto.space.$method?$query"
+        suspend fun send(with: Pass) =
+            http.fetchObject(url, credentialHeaders(with.credential, audience, with.key))
+        val current = pass()
+        return try {
+            send(current)
+        } catch (e: SpaceReadException) {
+            if (e.status != 401) throw e
+            send(pass(refused = current))
+        }
+    }
+
+    private suspend fun <T> pages(
+        limit: Int,
+        field: String,
+        fetch: suspend (cursor: String?) -> JsonObject,
+        decode: (JsonObject) -> T?,
+    ): Listing<T> {
+        val items = mutableListOf<T>()
+        val seen = mutableSetOf<String>()
+        var cursor: String? = null
+        var read = 0
+        while (true) {
+            val page = fetch(cursor)
+            val entries = page[field].asArray()
+            read += entries.size
+            entries.mapNotNullTo(items) { entry -> entry.asObject()?.let(decode) }
+            cursor = page["cursor"].asText()
+            // The space host returns a cursor even with its last entries.
+            if (cursor == null || entries.isEmpty() || !seen.add(cursor)) return Listing(items, false)
+            if (read >= limit) return Listing(items.take(limit), true)
+        }
+    }
+
+    /** The DIDs holding data in the space. */
+    suspend fun writers(): Listing<String> = pages(
+        limit = MAX_WRITERS,
+        field = "repos",
+        fetch = { cursor ->
+            query(host, "listWriters", spaceDid, mapOf("limit" to "100", "cursor" to cursor))
+        },
+        decode = { entry ->
+            entry["repo"].asText().takeUnless { entry["\$type"].asText()?.endsWith("#repoRemoved") == true }
+        },
+    )
+
+    /** One writer's records, from that writer's own PDS. */
+    suspend fun records(writerDid: String, writerPds: String): Listing<RawRecord> = pages(
+        limit = MAX_RECORDS_PER_WRITER,
+        field = "records",
+        fetch = { cursor ->
+            query(
+                writerPds, "listRecords", writerDid,
+                mapOf("repo" to writerDid, "limit" to "100", "cursor" to cursor),
+            )
+        },
+        decode = { record ->
+            val value = record["value"].asObject()
+            val collection = record["collection"].asText()
+            val rkey = record["rkey"].asText()
+            val cid = record["cid"].asText()
+            if (value == null || collection == null || rkey == null || cid == null) {
+                null
+            } else {
+                RawRecord(collection, rkey, cid, value)
+            }
+        },
+    )
+}

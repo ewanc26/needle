@@ -31,8 +31,7 @@ data class AtUri(val did: String, val collection: String, val recordKey: String)
  * A record inside a permissioned space:
  * `at:space/spaceDid/spaceType/skey/authorDid/collection/rkey`.
  *
- * This form was read from redthat's web client, not from a published
- * specification. See docs/ARCHITECTURE.md.
+ * As defined by proposal 0016, atproto permissioned data.
  */
 data class SpaceRecordUri(
     val spaceDid: String,

@@ -106,6 +106,19 @@ object RecordDecoder {
         return Topics(names, readingList)
     }
 
+    fun circleInfo(circleDid: String, records: List<RawRecord>): CircleInfo {
+        fun own(collection: String) =
+            records.firstOrNull { it.collection == collection && it.recordKey == "self" }?.value
+        val about = own(Nsid.GROUP_ABOUT)
+        return CircleInfo(
+            did = circleDid,
+            name = about?.get("displayName").asString()?.takeIf(String::isNotBlank),
+            description = about?.get("description").asString(),
+            avatarCid = about?.get("avatar").asObject()?.get("ref").asObject()?.get("\$link").asString(),
+            joinPolicy = own(Nsid.GROUP_CONFIG)?.get("joinPolicy").asString(),
+        )
+    }
+
     private fun instant(value: JsonElement?): Instant? =
         value.asString()?.let { Instant.parseOrNull(it) }
 

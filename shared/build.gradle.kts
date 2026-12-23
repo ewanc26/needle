@@ -33,12 +33,40 @@ kotlin {
         }
     }
 
+    applyDefaultHierarchyTemplate()
+
     sourceSets {
         commonMain.dependencies {
             implementation(libs.kotlinx.serialization.json)
+            implementation(libs.kotlinx.coroutines.core)
+            implementation(libs.ktor.client.core)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.ktor.client.mock)
+        }
+        // JVM and Android share the java.security signing key.
+        val javaMain by creating { dependsOn(commonMain.get()) }
+        jvmMain {
+            dependsOn(javaMain)
+            dependencies { implementation(libs.ktor.client.cio) }
+        }
+        androidMain {
+            dependsOn(javaMain)
+            dependencies { implementation(libs.ktor.client.okhttp) }
+        }
+        iosMain.dependencies {
+            implementation(libs.ktor.client.darwin)
         }
     }
+}
+
+// Manual check against the real read-only reference circles. Not part of any test run.
+tasks.register<JavaExec>("readCircle") {
+    group = "verification"
+    description = "Reads public circles anonymously and prints counts. Uses the network."
+    val test = kotlin.jvm().compilations.getByName("test")
+    classpath(test.output.allOutputs, test.runtimeDependencyFiles!!)
+    mainClass.set("uk.ewancroft.needle.shared.space.ReadCircleKt")
 }

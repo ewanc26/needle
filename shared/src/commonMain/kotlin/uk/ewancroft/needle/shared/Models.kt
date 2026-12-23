@@ -60,3 +60,13 @@ data class Vote(
 )
 
 data class Topics(val names: List<String>, val readingList: String?)
+
+/** How a circle presents itself, from its `org.atgrp.meta` space. */
+data class CircleInfo(
+    val did: String,
+    val name: String?,
+    val description: String?,
+    val avatarCid: String?,
+    /** `open`, `approval`, `invite`, or a value this version does not know. */
+    val joinPolicy: String?,
+)

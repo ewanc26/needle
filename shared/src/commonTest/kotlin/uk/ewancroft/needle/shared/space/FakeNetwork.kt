@@ -1,0 +1,93 @@
+package uk.ewancroft.needle.shared.space
+
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockRequestHandleScope
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.request.HttpRequestData
+import io.ktor.client.request.HttpResponseData
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
+import io.ktor.http.headersOf
+import uk.ewancroft.needle.shared.ALICE
+import uk.ewancroft.needle.shared.BOB
+import uk.ewancroft.needle.shared.CELTIC
+import uk.ewancroft.needle.shared.Nsid
+import uk.ewancroft.needle.shared.POST_URI
+import uk.ewancroft.needle.shared.WHEN
+
+internal const val HANDLE = "circle.example.com"
+
+/** A made-up circle behind a mock engine. No request leaves the process. */
+internal class FakeNetwork {
+    val requests = mutableListOf<HttpRequestData>()
+    val bodies = mutableListOf<String>()
+    var closed = false
+    var refuseFirstCredential = false
+    var brokenWriters = setOf<String>()
+    var handleInDocument = HANDLE
+    var redirectWriters = false
+    private var issued = 0
+
+    val client = HttpClient(MockEngine { answer(it) })
+
+    private fun MockRequestHandleScope.json(body: String, status: HttpStatusCode = HttpStatusCode.OK) =
+        respond(body, status, headersOf(HttpHeaders.ContentType, "application/json"))
+
+    private fun record(collection: String, rkey: String, value: String) =
+        """{"collection":"$collection","rkey":"$rkey","cid":"c-$rkey","value":$value}"""
+
+    private fun document(did: String, host: String, handle: String) =
+        """{"id":"$did","alsoKnownAs":["at://$handle"],
+            "service":[{"id":"#atproto_pds","serviceEndpoint":"https://$host"}]}"""
+
+    private fun MockRequestHandleScope.answer(request: HttpRequestData): HttpResponseData {
+        requests += request
+        (request.body as? TextContent)?.let { bodies += it.text }
+        val url = request.url
+        val path = url.encodedPath.substringAfterLast('/')
+        val repo = url.parameters["repo"]
+        val space = url.parameters["space"].orEmpty()
+        return when {
+            path == "atproto-did" -> respond(CELTIC)
+            url.host == "plc.directory" -> {
+                val did = path
+                if (did == CELTIC) json(document(did, "groups.example.com", handleInDocument))
+                else json(document(did, "${did.substringAfterLast(':')}.example.com", "x.example.com"))
+            }
+            path == "com.atproto.space.authorizeSpaceSync" -> if (closed) {
+                json("""{"error":"DelegationTokenRequired"}""", HttpStatusCode.BadRequest)
+            } else {
+                json("""{"credential":"pass-${++issued}"}""")
+            }
+            refuseFirstCredential && request.headers["authorization"]!!.endsWith("pass-2") ->
+                json("""{"error":"ExpiredCredential"}""", HttpStatusCode.Unauthorized)
+            path == "com.atproto.space.listWriters" && redirectWriters ->
+                respond("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, "https://evil.example.com/"))
+            // Two pages, then a cursor with the last entries, as the real host does.
+            path == "com.atproto.space.listWriters" -> when (url.parameters["cursor"]) {
+                null -> json("""{"repos":[{"repo":"$ALICE"}],"cursor":"one"}""")
+                "one" -> json(
+                    """{"repos":[{"repo":"$BOB"},
+                    {"repo":"did:plc:gone","${'$'}type":"x#repoRemoved"}],"cursor":"two"}""",
+                )
+                else -> json("""{"repos":[]}""")
+            }
+            repo in brokenWriters -> json("""{"error":"RepoDeactivated"}""", HttpStatusCode.BadRequest)
+            space.endsWith("/org.atgrp.meta/self") -> json(
+                """{"records":[${record(Nsid.GROUP_ABOUT, "self", """{"displayName":"Test circle"}""")},
+                ${record(Nsid.GROUP_CONFIG, "self", """{"joinPolicy":"open"}""")}]}""",
+            )
+            repo == ALICE -> json(
+                """{"records":[${record(Nsid.POST, "p1", """{"title":"Halò","createdAt":"$WHEN"}""")}]}""",
+            )
+            repo == BOB -> json(
+                """{"records":[${record(Nsid.VOTE, "v", """{"direction":"up","createdAt":"$WHEN",
+                "subject":{"uri":"$POST_URI","cid":"c"}}""")}, {"collection":"broken"}]}""",
+            )
+            repo == CELTIC -> json("""{"error":"RepoNotFound"}""", HttpStatusCode.BadRequest)
+            else -> json("{}", HttpStatusCode.NotFound)
+        }
+    }
+}
