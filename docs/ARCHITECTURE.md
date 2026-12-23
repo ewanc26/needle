@@ -45,6 +45,8 @@ Verified on 23 December 2026:
 - `redthat-chatter.redth.at`, a larger public circle, for comments and nested replies, in both apps on a simulator and an emulator. Upvotes, downvotes and comment counts for the 30 posts on redthat's first page all matched its public page. That comparison used the JVM reader, not the apps.
 - Removals, credential renewal and closed circles are covered by fixtures only.
 
+The reader also runs against the reference PDS in a local network, through an opt-in harness; see [AIAB.md](AIAB.md) for what that does and does not prove.
+
 `./gradlew :shared:readCircle` repeats the JVM read of the two reference circles and prints counts only.
 
 The JVM and Android use Ktor's OkHttp engine. Ktor's CIO engine stops at TLS 1.2, and at least one member's PDS requires 1.3, which left that member's posts, comments and votes out.

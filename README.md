@@ -10,7 +10,8 @@ A native client for [redthat](https://redth.at), a community discussion site on 
 | `iOS/` | SwiftUI app (read-only circle and thread screens) |
 | `Android/` | Compose app (read-only circle and thread screens) and the only Gradle root |
 | `website/` | SvelteKit placeholder and a draft of the OAuth client metadata |
-| `docs/` | [Architecture note and open questions](docs/ARCHITECTURE.md) |
+| `tools/aiab/` | Loopback proxy into a local test network |
+| `docs/` | [Architecture note and open questions](docs/ARCHITECTURE.md), [testing against a local network](docs/AIAB.md) |
 
 ## Building
 
@@ -18,7 +19,7 @@ Android needs `Android/local.properties` with `sdk.dir`, and JDK 17 or later.
 
 ```bash
 cd Android
-./gradlew :shared:jvmTest      # `./gradlew test` does not run these
+./gradlew :shared:jvmTest      # `./gradlew test` does not run these; sandbox tests skip, see docs/AIAB.md
 ./gradlew :shared:iosSimulatorArm64Test
 ./gradlew :shared:readCircle  # uses the network: reads the two reference circles
 ./gradlew :app:assembleDebug

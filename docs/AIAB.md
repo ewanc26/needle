@@ -1,0 +1,101 @@
+# Testing against Atmosphere in a Box
+
+[Atmosphere in a Box](https://tangled.org/kandake.africa/atmosphereinabox) (AIAB) is a private AT Protocol network on your own machine. Needle's JVM harness seeds a made-up circle into it and reads it back with the same reader the apps use.
+
+## What this proves, and what it does not
+
+AIAB's PDS is the reference one (`@atproto/pds` 0.6.0 in the image AIAB pinned on 23 December 2026), and it serves permissioned spaces. So the spaces, policies, credentials and records are real.
+
+**It does show** that Needle's reader works against the reference PDS: handle and DID resolution, the space credential and request signatures, finding writers on a second PDS, decoding, vote tally, thread assembly, a `!hide` label from the circle, and refusal by a space that is not public.
+
+**It does not show** anything about redthat's own layer, none of which is in AIAB:
+
+- The circle is an ordinary sandbox account standing in for a group. There is no group host, `org.atgrp` joining or membership.
+- The `at.redth.authParticipate` and `authManage` permission sets are never requested. The seeder signs in with a password, inside the sandbox only.
+- The spaces use the stock `memberspace` policy, open to public writes. redthat's own policy and moderation are not reproduced.
+- There is no redthat AppView or web API, and no stand-in for one.
+- Needle cannot write, so the seeder writes. No Needle write path is tested.
+- Paging, credential renewal and takedown of posts are still only covered by fixtures.
+- Only the JVM is tested. The iOS and Android apps cannot be pointed at a sandbox.
+
+## Bring up a sandbox
+
+You need Docker with Compose, Go 1.27 and an AIAB checkout. Use a workspace of its own, with two PDSes and two users on each, so that other sandboxes are left alone.
+
+```bash
+cd atmosphereinabox && go install ./cmd/aiab
+aiab init ~/needle-aiab && cd ~/needle-aiab
+aiab create --pds 2 --users-per-pds 2 --project needle-aiab --subnet 172.30.231.0/24
+aiab check
+aiab up --build
+aiab seed
+aiab smoke
+```
+
+Pick a subnet no other Docker network or VPN uses. The full-stack preset is not needed.
+
+Do not run `aiab access enable` for this. The harness needs no change to `/etc/hosts` or to system trust.
+
+## Open a way in
+
+The sandbox publishes no ports. This starts a proxy on `127.0.0.1:8888` that tunnels to sandbox names and nothing else, from the Needle checkout:
+
+```bash
+tools/aiab/proxy.sh up needle-aiab
+```
+
+AIAB has its own `browser-proxy` service. In the checkout used here (`e3b32aa`) it listened on a random port instead of 8888, because `RunProxy` listens before the default port is applied, so Needle does not use it.
+
+## Run the harness
+
+```bash
+cd Android
+NEEDLE_AIAB_STATE="$HOME/needle-aiab/state" ./gradlew :shared:jvmTest
+```
+
+Without `NEEDLE_AIAB_STATE` the three sandbox tests are skipped. With it set, a sandbox that is missing or unreachable fails them.
+
+The harness writes to the four seeded accounts:
+
+| Account | Part |
+|---------|------|
+| first on the first PDS | the circle: its profile, topics, a post, a vote and a removal |
+| second on the first PDS | a post, a nested comment and a vote |
+| first on the second PDS | a post, comments and votes |
+| second on the second PDS | owns a circle that is not public |
+
+Records have fixed keys, so seeding again is safe.
+
+To point Needle's reader at the circle yourself:
+
+```bash
+NEEDLE_AIAB_STATE="$HOME/needle-aiab/state" \
+  ./gradlew :shared:readCircle --args="user1.pds1.atmosbox.test"
+```
+
+## Settings
+
+All are environment variables, read only by the JVM test code. Production defaults are built in and unchanged.
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `NEEDLE_AIAB_STATE` | none, which turns the harness off | absolute path to the workspace's `state/` |
+| `NEEDLE_AIAB_PROXY` | `http://127.0.0.1:8888` | the proxy. Set `NEEDLE_PROXY_PORT` for `proxy.sh` to match |
+| `NEEDLE_AIAB_PLC_URL` | `plc` in `manifest.json` | PLC directory |
+| `NEEDLE_AIAB_RESOLVER_URL` | the first PDS | asked for a handle when its well-known file does not answer |
+| `NEEDLE_AIAB_CA_FILE` | `state/ca/root.crt` | the only certificate authority trusted |
+
+There is no PDS setting, because the reader takes each PDS from the account's DID document. There is no AppView setting, because Needle calls no AppView.
+
+## Safety
+
+- Credentials are read from `state/accounts.json` when the tests run. They are not printed, copied or committed.
+- The client refuses any host outside the sandbox's domain, and the domain must end in `.test`. A sandbox run cannot reach production, and no production account is used.
+- Only the public `root.crt` is read. Leave `root.key` where it is.
+
+## Stop
+
+```bash
+tools/aiab/proxy.sh down needle-aiab
+cd ~/needle-aiab && aiab down
+```
