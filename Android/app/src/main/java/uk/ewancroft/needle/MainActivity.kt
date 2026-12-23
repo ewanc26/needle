@@ -2,24 +2,25 @@ package uk.ewancroft.needle
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
-import uk.ewancroft.needle.shared.NeedleOAuth
+import androidx.lifecycle.viewmodel.compose.viewModel
+import uk.ewancroft.needle.reading.CircleScreen
+import uk.ewancroft.needle.reading.CircleViewModel
+import uk.ewancroft.needle.reading.ThreadScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -27,25 +28,30 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val colours = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()
-            MaterialTheme(colorScheme = colours) { PlaceholderScreen() }
+            MaterialTheme(colorScheme = colours) { App() }
         }
     }
 }
 
 @Composable
-private fun PlaceholderScreen() {
+private fun App(model: CircleViewModel = viewModel()) {
     Scaffold { insets ->
-        Column(
-            modifier = Modifier
-                .verticalScroll(rememberScrollState())
-                .padding(insets)
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(stringResource(R.string.not_built_title), style = MaterialTheme.typography.headlineMedium)
-            Text(stringResource(R.string.not_built_body))
-            Text(stringResource(R.string.scopes_heading), style = MaterialTheme.typography.titleMedium)
-            NeedleOAuth.scopes.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+        val direction = LocalLayoutDirection.current
+        val padding = PaddingValues(
+            start = insets.calculateStartPadding(direction) + 16.dp,
+            end = insets.calculateEndPadding(direction) + 16.dp,
+            top = insets.calculateTopPadding() + 16.dp,
+            bottom = insets.calculateBottomPadding() + 16.dp,
+        )
+        // Held here so that the list keeps its place while a thread is open.
+        val list = rememberLazyListState()
+        val snapshot = model.snapshot
+        val post = model.openPost
+        if (snapshot != null && post != null) {
+            BackHandler { model.openPost = null }
+            ThreadScreen(snapshot, post, onBack = { model.openPost = null }, contentPadding = padding)
+        } else {
+            CircleScreen(model, list, padding)
         }
     }
 }

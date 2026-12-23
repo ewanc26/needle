@@ -1,7 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Needle</string>
-    <string name="not_built_title">Not built yet</string>
-    <string name="not_built_body">Signing in and reading circles are not implemented in this version.</string>
-    <string name="scopes_heading">Planned permissions</string>
+    <string name="read_only_note">Reads public circles only. Signing in is not implemented.</string>
+    <string name="circle_handle">Circle handle</string>
+    <string name="open_circle">Open</string>
+    <string name="loading">Loading</string>
+    <string name="read_failed">Could not read this circle: %1$s</string>
+    <string name="truncated">This circle is too large to read in full.</string>
+    <string name="no_posts">No posts.</string>
+    <string name="no_comments">No comments.</string>
+    <string name="back">Back</string>
+    <string name="removed_comment">Removed or unavailable</string>
+    <string name="marked">Marked: %1$s</string>
+    <plurals name="unreadable">
+        <item quantity="one">%1$d member could not be read, so this is incomplete.</item>
+        <item quantity="other">%1$d members could not be read, so this is incomplete.</item>
+    </plurals>
+    <plurals name="points">
+        <item quantity="one">%1$d point</item>
+        <item quantity="other">%1$d points</item>
+    </plurals>
+    <plurals name="comments">
+        <item quantity="one">%1$d comment</item>
+        <item quantity="other">%1$d comments</item>
+    </plurals>
+    <plurals name="images_not_shown">
+        <item quantity="one">%1$d picture not shown</item>
+        <item quantity="other">%1$d pictures not shown</item>
+    </plurals>
+    <string name="post_meta">%1$s · %2$s · %3$s</string>
+    <string name="comment_meta">%1$s · %2$s</string>
 </resources>
