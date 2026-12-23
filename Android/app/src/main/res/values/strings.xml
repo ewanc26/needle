@@ -28,6 +28,7 @@
         <item quantity="one">%1$d picture not shown</item>
         <item quantity="other">%1$d pictures not shown</item>
     </plurals>
+    <string name="attachment_not_shown">Attachment not shown</string>
     <string name="post_meta">%1$s · %2$s · %3$s</string>
     <string name="comment_meta">%1$s · %2$s</string>
 </resources>

@@ -111,5 +111,14 @@ fun PostSummary(post: PostRow, modifier: Modifier = Modifier) {
             ),
             style = MaterialTheme.typography.bodySmall,
         )
+        if (post.imageCount > 0) {
+            Text(
+                pluralStringResource(R.plurals.images_not_shown, post.imageCount, post.imageCount),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        if (post.hasUnsupportedEmbed) {
+            Text(stringResource(R.string.attachment_not_shown), style = MaterialTheme.typography.bodySmall)
+        }
     }
 }
