@@ -25,7 +25,7 @@ After editing `iOS/project.yml`, run `xcodegen generate` in `iOS/` and commit th
 
 ## Publishing
 
-Nothing is published. Creating a remote, deploying the website or distributing a build needs Ewan's say-so.
+The source is public at [ewanc26/needle](https://github.com/ewanc26/needle). Deploying the website, publishing a package, cutting a release or distributing a build needs Ewan's say-so. Never force-push, and never commit credentials or a sandbox's `state/`.
 
 ## Commits
 
