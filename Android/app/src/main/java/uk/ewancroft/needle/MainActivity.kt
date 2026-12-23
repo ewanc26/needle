@@ -35,7 +35,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun App(model: CircleViewModel = viewModel()) {
-    Scaffold { insets ->
+    Scaffold(topBar = { AlphaBanner() }) { insets ->
         val direction = LocalLayoutDirection.current
         val padding = PaddingValues(
             start = insets.calculateStartPadding(direction) + 16.dp,
