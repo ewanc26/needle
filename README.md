@@ -2,13 +2,13 @@
 
 A native client for [redthat](https://redth.at), a community discussion site on AT Protocol, for iOS and Android. It is an independent project, not affiliated with redthat.
 
-**Status: scaffold.** The shared core can read a public circle anonymously, count votes and assemble comment threads. The apps do not use it yet, and cannot sign in.
+**Status: scaffold.** The shared core can read a public circle anonymously, count votes and assemble comment threads. Both apps can open a public circle by handle and show its posts and comments. They cannot sign in, vote or post.
 
 | Directory | Purpose |
 |-----------|---------|
 | `shared/` | Kotlin Multiplatform core: identifiers, URIs, record decoding, facets, vote tally, thread assembly, anonymous circle reading |
-| `iOS/` | SwiftUI app (placeholder screen) |
-| `Android/` | Compose app (placeholder screen) and the only Gradle root |
+| `iOS/` | SwiftUI app (read-only circle and thread screens) |
+| `Android/` | Compose app (read-only circle and thread screens) and the only Gradle root |
 | `website/` | SvelteKit placeholder and a draft of the OAuth client metadata |
 | `docs/` | [Architecture note and open questions](docs/ARCHITECTURE.md) |
 
