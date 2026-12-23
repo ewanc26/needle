@@ -26,6 +26,8 @@ internal class FakeNetwork {
     var closed = false
     var refuseFirstCredential = false
     var brokenWriters = setOf<String>()
+    var missingRepos = setOf<String>()
+    var circleIsWriter = false
     var handleInDocument = HANDLE
     var redirectWriters = false
     private var issued = 0
@@ -67,13 +69,17 @@ internal class FakeNetwork {
                 respond("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, "https://evil.example.com/"))
             // Two pages, then a cursor with the last entries, as the real host does.
             path == "com.atproto.space.listWriters" -> when (url.parameters["cursor"]) {
-                null -> json("""{"repos":[{"repo":"$ALICE"}],"cursor":"one"}""")
+                null -> {
+                    val extra = if (circleIsWriter) ",{\"repo\":\"$CELTIC\"}" else ""
+                    json("""{"repos":[{"repo":"$ALICE"}],"cursor":"one"}""".replace("}]", "}$extra]"))
+                }
                 "one" -> json(
                     """{"repos":[{"repo":"$BOB"},
                     {"repo":"did:plc:gone","${'$'}type":"x#repoRemoved"}],"cursor":"two"}""",
                 )
                 else -> json("""{"repos":[]}""")
             }
+            repo in missingRepos -> json("""{"error":"RepoNotFound"}""", HttpStatusCode.BadRequest)
             repo in brokenWriters -> json("""{"error":"RepoDeactivated"}""", HttpStatusCode.BadRequest)
             space.endsWith("/org.atgrp.meta/self") -> json(
                 """{"records":[${record(Nsid.GROUP_ABOUT, "self", """{"displayName":"Test circle"}""")},

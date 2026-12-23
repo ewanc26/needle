@@ -69,6 +69,18 @@ class CircleReaderTest {
     }
 
     @Test
+    fun countsAListedWritersMissingRepoAsUnreadable() = runTest {
+        network.missingRepos = setOf(ALICE)
+        assertEquals(listOf(ALICE), read().unreadableWriters)
+    }
+
+    @Test
+    fun showsNothingIfAListedCircleRepoIsMissing() = runTest {
+        network.circleIsWriter = true
+        assertFailsWith<SpaceReadException> { read() }
+    }
+
+    @Test
     fun passesOnWhyAClosedCircleRefused() = runTest {
         network.closed = true
         assertEquals("DelegationTokenRequired", assertFailsWith<SpaceReadException> { read() }.code)

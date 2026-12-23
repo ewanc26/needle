@@ -60,8 +60,11 @@ class CircleReader internal constructor(client: HttpClient) {
                             val pds = if (did == circle.did) circle.pds else identity.account(did).pds
                             forum.records(did, pds)
                         } catch (e: SpaceReadException) {
-                            // A group that has written nothing has no repo to list.
-                            Listing<RawRecord>(emptyList(), false).takeIf { e.code == "RepoNotFound" }
+                            // A group that has written nothing has no repo to list. A listed
+                            // writer's missing repo is content we do not have.
+                            Listing<RawRecord>(emptyList(), false).takeIf {
+                                e.code == "RepoNotFound" && did == circle.did && did !in writers.items
+                            }
                         }
                     }
                 }

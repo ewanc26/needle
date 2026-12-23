@@ -33,7 +33,7 @@ Checked against `com.atproto.lexicon.schema` records in the authority repos.
 
 **A public circle can be read with no account.** Needle does this in `shared/.../space/`, following [proposal 0016](https://github.com/bluesky-social/proposals/tree/main/0016-permissioned-data):
 
-1. Resolve the circle's handle to its DID and PDS, and check the DID document claims the handle.
+1. Resolve the circle's handle to its DID and PDS, and check the DID document claims the handle. If the handle's own `/.well-known/atproto-did` fails, this asks `public.api.bsky.app`, which tells Bluesky which circle is being read.
 2. `POST com.atproto.space.authorizeSpaceSync` to that PDS with the space URI and a fresh P-256 `did:key`. With `publicRead`, no delegation token or client attestation is needed. The answer is a credential that lasts ten minutes. This is the only `POST`; the optional `notify` field is never sent, so nothing is registered.
 3. `listWriters` on the same host, then `listRecords` on each writer's own PDS. Each request carries the credential and an RFC 9421 signature naming the repo asked for.
 
@@ -55,13 +55,15 @@ Limits:
 
 ## Is there an official app?
 
-**Yes, for iPhone.** Checked from public sources on 23 December 2026:
+**Yes, for iPhone, in invite-only TestFlight as of 23 December 2026.** Checked from public sources on 23 December 2026:
 
 - [redthat's privacy policy](https://redth.at/privacy), dated 21 December 2026, covers "the website at redth.at and the redthat app for iPhone", says it is made by Brooke, and says "The app comes from Apple's App Store and TestFlight".
 - [redthat's support page](https://redth.at/support) refers to notification settings in iPhone Settings.
+- Brooke (`@brookie.blog`) answered requests for TestFlight invitations on Bluesky on 22 December 2026 by asking for an email address ([example](https://bsky.app/profile/brookie.blog/post/3n5ahamdaip2v)).
+- On the [redthat chatter thread about a web app](https://redth.at/c/redthat-chatter.redth.at/did:plc:qdb27e65wxypmanv3dfisg7k/3n5cosr5nht26), Ewan's own reply of 23 December reports using the TestFlight build and sets out the plan for this client, on Inkwell's architecture, for both platforms. Brooke had not replied there.
 - `https://redth.at/oauth/app` redirects to `at.redth:/oauth/callback`, and the site's OAuth client metadata lists it.
 
-Not found: an App Store listing (iTunes search for "redthat" and lookup of `at.redth`, GB and US), a TestFlight link, an Android app (Google Play search, and no mention on the two pages above), or a source repository (GitHub search). So whether the iPhone app is released or still in testing is unknown.
+Not found: an App Store listing (iTunes search for "redthat" in GB and US, and a lookup of `at.redth`, a bundle ID guessed from the URL scheme), a public TestFlight link, an Android app or any statement that one is planned (Google Play search, the two pages above, Brooke's posts since 18 December), or a source repository (GitHub search).
 
 ## Behaviour worth matching
 
@@ -91,7 +93,7 @@ The custom URL scheme must be the `client_id` host reversed, so `needle.ewancrof
 
 ## Open questions
 
-1. **What is Needle for, given an official iPhone app?** An Android client is the obvious gap, and an open-source one another. Worth asking Brooke before going further, including whether an Android app is planned.
+1. **Is an Android app planned upstream?** Needle's plan covers both platforms, and Android is where redthat has nothing today. Worth asking Brooke.
 2. **How should combined feeds and discovery work?** Single public circles can be read directly. Anything across circles needs a supported API from redthat or our own appview.
 3. **Do the SDKs cope with signing in?** Whether ATProtoKit and atproto-kotlin support `space:` scopes and `getDelegationToken` was not checked, nor which PDSes do.
 4. **Domain.** `needle.ewancroft.uk` is a placeholder. The custom URL scheme depends on it, and nothing is set up there.
