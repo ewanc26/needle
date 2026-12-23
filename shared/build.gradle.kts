@@ -64,9 +64,10 @@ kotlin {
 
 // A sandbox is outside Gradle's view, so a run against one is never up to date.
 tasks.withType<Test>().configureEach {
-    val state = providers.environmentVariable("NEEDLE_AIAB_STATE").orElse("")
-    inputs.property("aiabState", state)
-    outputs.upToDateWhen { state.get().isEmpty() }
+    val settings = listOf("STATE", "PROXY", "PLC_URL", "RESOLVER_URL", "CA_FILE")
+        .map { providers.environmentVariable("NEEDLE_AIAB_$it").orElse("") }
+    settings.forEachIndexed { index, value -> inputs.property("aiab$index", value) }
+    outputs.upToDateWhen { settings.all { it.get().isEmpty() } }
 }
 
 // Manual check against the real read-only reference circles. Not part of any test run.
