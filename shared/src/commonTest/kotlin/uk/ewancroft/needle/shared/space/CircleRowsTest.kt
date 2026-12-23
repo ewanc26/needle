@@ -51,6 +51,23 @@ class CircleRowsTest {
     }
 
     @Test
+    fun saysWhatAPostAttachesThatIsNotShown() {
+        fun row(embed: String) = CircleSnapshot(
+            info = CircleInfo(CELTIC, "Test", null, null, "open"),
+            forum = Forum.assemble(CELTIC, listOf(WriterRepo(ALICE, listOf(post("p1", ""","embed":$embed"""))))),
+            unreadableWriters = emptyList(),
+            truncated = false,
+            handles = emptyMap(),
+        ).postRows().single()
+
+        val picture = """{"image":{"ref":{"${'$'}link":"bafy"},"mimeType":"image/png"},"alt":""}"""
+        val pictures = row("""{"${'$'}type":"${Nsid.POST}#images","images":[$picture,$picture]}""")
+        assertEquals(2 to false, pictures.imageCount to pictures.hasUnsupportedEmbed)
+        val other = row("""{"${'$'}type":"x.y.z"}""")
+        assertEquals(0 to true, other.imageCount to other.hasUnsupportedEmbed)
+    }
+
+    @Test
     fun flattensAThreadInReadingOrderWithDepth() {
         val rows = snapshot().threadRows(POST_URI)
         assertEquals(listOf("a" to 1, "b" to 2, "c" to 1), rows.map { it.text to it.depth })

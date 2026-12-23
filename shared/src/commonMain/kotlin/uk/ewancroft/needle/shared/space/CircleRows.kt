@@ -15,6 +15,9 @@ data class PostRow(
     val title: String,
     val text: String,
     val linkUri: String?,
+    val imageCount: Int,
+    /** True if the post attaches something this version cannot show. */
+    val hasUnsupportedEmbed: Boolean,
     val topics: List<String>,
     val score: Int,
     val commentCount: Int,
@@ -57,6 +60,8 @@ private fun CircleSnapshot.row(post: Post, scores: Map<String, Score>, comments:
         is Embed.Article -> embed.uri
         else -> null
     },
+    imageCount = (post.embed as? Embed.Images)?.images?.size ?: 0,
+    hasUnsupportedEmbed = post.embed is Embed.Unsupported,
     topics = post.topics,
     score = scores[post.uri]?.net ?: 0,
     commentCount = comments,
