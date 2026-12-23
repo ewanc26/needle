@@ -28,6 +28,7 @@ internal class FakeNetwork {
     var brokenWriters = setOf<String>()
     var missingRepos = setOf<String>()
     var circleIsWriter = false
+    var circlePosts = false
     var impostors = setOf<String>()
     var handleInDocument = HANDLE
     var redirectWriters = false
@@ -99,6 +100,9 @@ internal class FakeNetwork {
             repo == BOB -> json(
                 """{"records":[${record(Nsid.VOTE, "v", """{"direction":"up","createdAt":"$WHEN",
                 "subject":{"uri":"$POST_URI","cid":"c"}}""")}, {"collection":"broken"}]}""",
+            )
+            repo == CELTIC && circlePosts -> json(
+                """{"records":[${record(Nsid.POST, "c1", """{"title":"Notice","createdAt":"$WHEN"}""")}]}""",
             )
             repo == CELTIC -> json("""{"error":"RepoNotFound"}""", HttpStatusCode.BadRequest)
             else -> json("{}", HttpStatusCode.NotFound)

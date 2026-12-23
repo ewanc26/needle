@@ -36,6 +36,12 @@ class CircleReaderTest {
     }
 
     @Test
+    fun namesTheCircleWhenItIsAnAuthor() = runTest {
+        network.circlePosts = true
+        assertEquals(HANDLE, read().handles[CELTIC])
+    }
+
+    @Test
     fun acceptsAHandleTypedWithAnAtSign() = runTest {
         assertEquals("Test circle", CircleReader(network.client).read(" @$HANDLE ").info.name)
     }

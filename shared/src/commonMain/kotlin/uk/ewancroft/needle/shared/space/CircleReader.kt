@@ -62,7 +62,8 @@ class CircleReader internal constructor(client: HttpClient) {
         val writers = forum.writers()
         val limit = Semaphore(6)
         var truncated = meta.truncated || writers.truncated
-        val accounts = mutableMapOf<String, Account>()
+        // The circle was resolved by handle, and may itself be an author.
+        val accounts = mutableMapOf(circle.did to circle)
         val accountsLock = Mutex()
         val results = coroutineScope {
             (writers.items + circle.did).distinct().map { did ->
