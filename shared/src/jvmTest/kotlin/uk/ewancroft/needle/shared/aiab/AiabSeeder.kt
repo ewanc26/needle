@@ -74,7 +74,10 @@ internal class SandboxWriter(private val sandbox: AiabSandbox, val account: Sand
             .apply { if (bearer != null) header("authorization", "Bearer $bearer") }
             .build()
         return sandbox.http.newCall(request).execute().use {
-            it.code to Json.parseToJsonElement(it.body.string().ifBlank { "{}" }).jsonObject
+            val text = it.body.string().ifBlank { "{}" }
+            // As with the state files: a parse error quotes its input, here maybe a session token.
+            val body = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()
+            it.code to checkNotNull(body) { "$method answered ${it.code} without a JSON object" }
         }
     }
 }

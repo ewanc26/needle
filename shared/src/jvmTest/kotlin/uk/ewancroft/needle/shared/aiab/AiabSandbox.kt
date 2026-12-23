@@ -127,7 +127,12 @@ internal class AiabSandbox private constructor(
 
         private fun readObject(file: File): JsonObject {
             require(file.isFile) { "missing $file: has `aiab create` and `aiab seed` been run?" }
-            return Json.parseToJsonElement(file.readText()).jsonObject
+            // A parse error quotes its input, which in accounts.json holds passwords,
+            // so neither its message nor the error itself is passed on.
+            val text = file.readText()
+            return requireNotNull(
+                runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull(),
+            ) { "$file is not a readable JSON object" }
         }
 
         private fun JsonObject.text(key: String) = getValue(key).jsonPrimitive.content
