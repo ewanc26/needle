@@ -29,8 +29,8 @@ data class RawRecord(
 /**
  * Tolerant decoding: a record missing something the lexicon requires yields null,
  * and an unknown or malformed optional part is dropped without losing the record.
- * Length limits are not enforced here; they matter when writing, which this
- * version does not do.
+ * Length limits are not enforced here; they matter when writing, where
+ * `write/RecordEncoder` checks them.
  */
 object RecordDecoder {
     private const val MAX_POST_IMAGES = 8
