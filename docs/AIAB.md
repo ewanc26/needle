@@ -10,7 +10,7 @@ AIAB's PDS is the reference one (`@atproto/pds` 0.6.0 in the image AIAB pinned o
 
 **It does show** that Needle's reader works against the reference PDS: handle and DID resolution, the space credential and request signatures, finding writers on a second PDS, decoding, vote tally, thread assembly, following one writer's records past the first page, a `!hide` label on a comment and a `!takedown` label on a post from the circle, and refusal by a space that is not public.
 
-**For writing,** it shows that a post, a comment, a reply and a vote built by the shared core are stored by the reference PDS, read back through the reader (post and comment CIDs matching those returned), and can be deleted again. A post or comment sent again under the same key is refused as `RecordAlreadyExists`, and for the post, checked on read-back, the first one stands. The write path is shared code only: no app can reach it.
+**For writing,** it shows that a post, a comment, a reply and a vote built by the shared core are stored by the reference PDS, read back through the reader (post and comment CIDs matching those returned), and can be deleted again. A post or comment sent again under the same key is refused as `RecordAlreadyExists`, and the first one stands. The write path is shared code only: no app can reach it.
 
 **It does not show** anything about redthat's own layer, none of which is in AIAB:
 
@@ -58,7 +58,7 @@ cd Android
 NEEDLE_AIAB_STATE="$HOME/needle-aiab/state" ./gradlew :shared:jvmTest
 ```
 
-Without `NEEDLE_AIAB_STATE` the six sandbox tests are skipped. With it set, a sandbox that is missing or unreachable fails them.
+Without `NEEDLE_AIAB_STATE` the seven sandbox tests are skipped. With it set, a sandbox that is missing or unreachable fails them.
 
 The harness writes to the four seeded accounts:
 
