@@ -105,7 +105,16 @@ It does not yet do redthat's other orders, as observed in its web client:
 - **Best** (comments): lower bound of the Wilson score interval, z about 1.28.
 - **Drama:** (ups + downs) raised to (smaller ÷ larger), zero if either is zero.
 
-It also does not enforce lexicon length limits or bound future `createdAt` dates.
+It does not bound future `createdAt` dates, and the reader does not enforce lexicon length limits.
+
+## Writing
+
+`shared/` can create text posts and comments, set and clear votes, and delete the account's own posts and comments, with `com.atproto.space` calls to the author's own PDS. It is internal, and no app can use it: signing in is a `SignedInAccount` that only the sandbox harness implements, so OAuth with DPoP has to come first.
+
+- Lengths are checked before sending. The lexicon counts graphemes; Needle counts code points, which is stricter and may refuse emoji-heavy text.
+- Post and comment keys are TIDs made on the device. Nothing is retried, and a failure says whether the write may have happened anyway.
+- A success means the author's PDS stored the record, not that the circle accepts it. A sandbox PDS also stored writes aimed at a circle that is not public and at one with no forum space.
+- Facets, pictures, embeds, languages and self-labels are not written.
 
 ## OAuth draft
 

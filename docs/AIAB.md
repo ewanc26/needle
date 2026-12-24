@@ -2,7 +2,7 @@
 
 **Early alpha.** Needle and redthat are both early alpha. This harness, its settings and the records it writes may break or change without notice, and a passing run does not make Needle ready to rely on.
 
-[Atmosphere in a Box](https://tangled.org/kandake.africa/atmosphereinabox) (AIAB) is a private AT Protocol network on your own machine. Needle's JVM harness seeds a made-up circle into it and reads it back with the same reader the apps use.
+[Atmosphere in a Box](https://tangled.org/kandake.africa/atmosphereinabox) (AIAB) is a private AT Protocol network on your own machine. Needle's JVM harness seeds a made-up circle into it, reads it back with the same reader the apps use, and tries the shared write path.
 
 ## What this proves, and what it does not
 
@@ -10,13 +10,16 @@ AIAB's PDS is the reference one (`@atproto/pds` 0.6.0 in the image AIAB pinned o
 
 **It does show** that Needle's reader works against the reference PDS: handle and DID resolution, the space credential and request signatures, finding writers on a second PDS, decoding, vote tally, thread assembly, following one writer's records past the first page, a `!hide` label from the circle, and refusal by a space that is not public.
 
+**For writing,** it shows that a post, a comment, a reply and a vote built by the shared core are stored by the reference PDS under the keys and CIDs expected, read back through the reader, and can be deleted again. The write path is shared code only: no app can reach it.
+
 **It does not show** anything about redthat's own layer, none of which is in AIAB:
 
 - The circle is an ordinary sandbox account standing in for a group. There is no group host, `org.atgrp` joining or membership.
-- The `at.redth.authParticipate` and `authManage` permission sets are never requested. The seeder signs in with a password, inside the sandbox only.
+- The `at.redth.authParticipate` and `authManage` permission sets are never requested. The seeder and the write test sign in with a password, inside the sandbox only, so they say nothing about OAuth, DPoP or scopes.
 - The spaces use the stock `memberspace` policy, open to public writes. redthat's own policy and moderation are not reproduced.
 - There is no redthat AppView or web API, and no stand-in for one.
-- Needle cannot write, so the seeder writes. No Needle write path is tested.
+- Needle cannot sign in, so neither app can write. Facets, pictures, embeds and self-labels are not written.
+- A stored record is not an accepted one. On 24 December 2026 the PDS also took a write aimed at a circle that is not public, and one aimed at an account with no forum space.
 - Only record listing is paged here. Paging through writers, credential renewal and takedown of posts are still only covered by fixtures.
 - Only the JVM is tested. The iOS and Android apps cannot be pointed at a sandbox.
 
@@ -55,7 +58,7 @@ cd Android
 NEEDLE_AIAB_STATE="$HOME/needle-aiab/state" ./gradlew :shared:jvmTest
 ```
 
-Without `NEEDLE_AIAB_STATE` the four sandbox tests are skipped. With it set, a sandbox that is missing or unreachable fails them.
+Without `NEEDLE_AIAB_STATE` the five sandbox tests are skipped. With it set, a sandbox that is missing or unreachable fails them.
 
 The harness writes to the four seeded accounts:
 
@@ -66,7 +69,7 @@ The harness writes to the four seeded accounts:
 | first on the second PDS | a post, comments and a vote |
 | second on the second PDS | owns a circle that is not public, and writes 101 posts into the public one, to need a second page |
 
-Records have fixed keys, so seeding again is safe.
+Seeded records have fixed keys, so seeding again is safe. The write test adds a post by the second account on the first PDS, with comments and a vote, and deletes them when it ends.
 
 To point Needle's reader at the circle yourself:
 

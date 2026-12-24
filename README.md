@@ -12,11 +12,11 @@ A native client for [redthat](https://redth.at), a community discussion site on 
 
 Needle is named for the thread. Redthat plays on the red thread, its discussions are threads, and its communities are circles. A needle pulls thread through cloth and joins pieces together, which felt right for a client built around following conversations in sewing circles.
 
-**So far:** the shared core can read a public circle anonymously, count votes and assemble comment threads. Both apps can open a public circle by handle and show its posts and comments. They cannot sign in, vote or post.
+**So far:** the shared core can read a public circle anonymously, count votes and assemble comment threads. Both apps can open a public circle by handle and show its posts and comments. They cannot sign in, vote or post. The shared core can build and send posts, comments and votes, but only the sandbox tests can sign in to use it.
 
 | Directory | Purpose |
 |-----------|---------|
-| `shared/` | Kotlin Multiplatform core: identifiers, URIs, record decoding, facets, vote tally, thread assembly, anonymous circle reading |
+| `shared/` | Kotlin Multiplatform core: identifiers, URIs, record decoding, facets, vote tally, thread assembly, anonymous circle reading, an internal write path |
 | `iOS/` | SwiftUI app (read-only circle and thread screens) |
 | `Android/` | Compose app (read-only circle and thread screens) and the only Gradle root |
 | `website/` | SvelteKit placeholder and a draft of the OAuth client metadata |
