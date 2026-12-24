@@ -25,7 +25,13 @@ internal class SandboxWriter(
     override val did: String get() = account.did
 
     override suspend fun procedure(method: String, input: JsonObject): JsonObject {
-        val (status, body) = post(method, token, input)
+        // Nothing has been written if signing in fails, so say the write was not sent.
+        val signedIn = try {
+            token
+        } catch (e: IllegalStateException) {
+            throw WriteException("could not sign in", outcomeUnknown = false, cause = e)
+        }
+        val (status, body) = post(method, signedIn, input)
         if (status != 200) {
             throw WriteException.answered(method, status, body["error"]?.jsonPrimitive?.content)
         }
