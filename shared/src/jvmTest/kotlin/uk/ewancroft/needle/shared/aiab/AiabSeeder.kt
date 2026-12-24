@@ -52,7 +52,7 @@ internal class SandboxWriter(
             },
         )
         check(status == 200) { "could not sign in as $account: $status" }
-        body.getValue("accessJwt").jsonPrimitive.content
+        checkNotNull(body["accessJwt"]) { "$account signed in without a token" }.jsonPrimitive.content
     }
 
     /** Creates this account's space of [type] with key `self`, or leaves the existing one. */
