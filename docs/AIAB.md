@@ -58,7 +58,7 @@ cd Android
 NEEDLE_AIAB_STATE="$HOME/needle-aiab/state" ./gradlew :shared:jvmTest
 ```
 
-Without `NEEDLE_AIAB_STATE` the seven sandbox tests are skipped. With it set, a sandbox that is missing or unreachable fails them.
+Without `NEEDLE_AIAB_STATE` the seven sandbox tests are skipped. With it set, a sandbox that is missing or unreachable fails them, except the test that cuts the connection on purpose, which needs only the state files.
 
 The harness writes to the four seeded accounts:
 
