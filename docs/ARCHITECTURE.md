@@ -112,7 +112,8 @@ It does not bound future `createdAt` dates, and the reader does not enforce lexi
 `shared/` can create text posts and comments, set and clear votes, and delete the account's own posts and comments, with `com.atproto.space` calls to the author's own PDS. It is internal, and no app can use it: signing in is a `SignedInAccount` that only the sandbox harness implements, so OAuth with DPoP has to come first.
 
 - Lengths are checked before sending. The lexicon counts graphemes; Needle counts code points, which is stricter and may refuse emoji-heavy text.
-- Post and comment keys are TIDs made on the device. Nothing is retried, and a failure says whether the write may have happened anyway.
+- Post and comment keys are TIDs made on the device. Nothing is retried, and a failure says whether the write may have happened anyway. A cancelled or timed-out call says nothing, so a caller chooses the key beforehand to check.
+- A vote's key is the subject's author and record key. A vote filed under another key is neither replaced nor cleared, and one author's post and comment sharing a key would share a vote.
 - A success means the author's PDS stored the record, not that the circle accepts it. A sandbox PDS also stored writes aimed at a circle that is not public and at one with no forum space.
 - Facets, pictures, embeds, languages and self-labels are not written.
 
