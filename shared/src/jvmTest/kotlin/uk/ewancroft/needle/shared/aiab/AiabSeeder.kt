@@ -10,9 +10,28 @@ import kotlinx.serialization.json.put
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import uk.ewancroft.needle.shared.write.SignedInAccount
+import uk.ewancroft.needle.shared.write.WriteException
 
-/** A signed-in sandbox account that can write to permissioned spaces. */
-internal class SandboxWriter(private val sandbox: AiabSandbox, val account: SandboxAccount) {
+/**
+ * A signed-in sandbox account that can write to permissioned spaces. It signs in
+ * with the sandbox's seeded password, which stands in for OAuth here and nowhere
+ * else.
+ */
+internal class SandboxWriter(
+    private val sandbox: AiabSandbox,
+    val account: SandboxAccount,
+) : SignedInAccount {
+    override val did: String get() = account.did
+
+    override suspend fun procedure(method: String, input: JsonObject): JsonObject {
+        val (status, body) = post(method, token, input)
+        if (status != 200) {
+            throw WriteException.answered(method, status, body["error"]?.jsonPrimitive?.content)
+        }
+        return body
+    }
+
     private val token: String by lazy {
         val (status, body) = post(
             "com.atproto.server.createSession", null,
