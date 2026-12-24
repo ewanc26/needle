@@ -93,6 +93,16 @@ class AiabCircleTest {
         // Its comment arrives, so the thread is empty because the post is gone.
         assertTrue(snapshot.forum.comments.any { it.uri == circle.orphaned })
         assertEquals(emptyList(), snapshot.threadRows(circle.takenDown))
+
+        // With the label gone the post is there, so only the label was hiding it.
+        val lifted = try {
+            circle.liftTakedown()
+            test.read(circle.circle)
+        } finally {
+            circle.takeDown()
+        }
+        assertTrue(lifted.postRows().any { it.uri == circle.takenDown })
+        assertEquals(listOf(circle.orphaned), lifted.threadRows(circle.takenDown).map { it.uri })
     }
 
     @Test

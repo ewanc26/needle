@@ -7,6 +7,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
+import uk.ewancroft.needle.shared.Nsid
 import uk.ewancroft.needle.shared.VoteDirection
 import uk.ewancroft.needle.shared.VoteTally
 import uk.ewancroft.needle.shared.space.CircleSnapshot
@@ -31,26 +32,34 @@ class AiabWriteTest {
         fun read(): CircleSnapshot = runBlocking { reader.read(circle.circle.account.handle) }
         try {
             runBlocking {
+                // Keys are chosen first, so that clean-up reaches a record that was
+                // stored even if the answer to its create was lost.
                 val key = near.newRecordKey()
-                val written = near.createPost("Written by Needle", "Body", listOf("Testing"), key)
+                val uri = circle.uri(circle.near, Nsid.POST, key)
                 var replies = emptyList<Pair<ForumWriter, String>>()
                 try {
-                    val post = read().forum.posts.single { it.uri == written.uri }
+                    val written = near.createPost("Written by Needle", "Body", listOf("Testing"), key)
+                    assertEquals(uri, written.uri)
+                    val post = read().forum.posts.single { it.uri == uri }
                     assertEquals(written.cid, post.cid)
                     assertEquals("Written by Needle" to listOf("Testing"), post.title to post.topics)
 
                     // A caller unsure of a write sends the same key again.
-                    val again = assertFailsWith<WriteException> {
-                        near.createPost("Sent again", key = key)
+                    suspend fun refusesResend(send: suspend () -> Unit) {
+                        val again = assertFailsWith<WriteException> { send() }
+                        assertEquals("RecordAlreadyExists" to false, again.code to again.outcomeUnknown)
                     }
-                    assertEquals("RecordAlreadyExists" to false, again.code to again.outcomeUnknown)
-                    assertEquals(written.cid, read().forum.posts.single { it.uri == written.uri }.cid)
+                    refusesResend { near.createPost("Sent again", key = key) }
+                    assertEquals(written.cid, read().forum.posts.single { it.uri == uri }.cid)
 
-                    val comment = far.createComment(post, "A comment from Needle")
-                    replies = listOf(far to comment.uri)
+                    val commentKey = far.newRecordKey()
+                    replies = listOf(far to circle.uri(circle.far, Nsid.COMMENT, commentKey))
+                    val comment = far.createComment(post, "A comment from Needle", key = commentKey)
+                    refusesResend { far.createComment(post, "Sent again", key = commentKey) }
                     val parent = read().forum.comments.single { it.uri == comment.uri }
-                    val nested = near.createComment(post, "A reply from Needle", parent)
-                    replies = replies + (near to nested.uri)
+                    val nestedKey = near.newRecordKey()
+                    replies = replies + (near to circle.uri(circle.near, Nsid.COMMENT, nestedKey))
+                    val nested = near.createComment(post, "A reply from Needle", parent, nestedKey)
                     val thread = read()
                     assertEquals(comment.cid, thread.forum.comments.single { it.uri == comment.uri }.cid)
                     val answer = thread.forum.comments.single { it.uri == nested.uri }
@@ -67,14 +76,14 @@ class AiabWriteTest {
                 } finally {
                     // Each on its own, so that one failure neither leaves the rest
                     // behind nor hides what failed first.
-                    val cleanUp = listOf<suspend () -> Unit>({ far.clearVote(written.uri) }) +
+                    val cleanUp = listOf<suspend () -> Unit>({ far.clearVote(uri) }) +
                         replies.map { (writer, uri) -> suspend { writer.delete(uri) } } +
-                        suspend { near.delete(written.uri) }
+                        suspend { near.delete(uri) }
                     cleanUp.forEach { step -> runCatching { step() }.onFailure(failures::add) }
                 }
                 assertEquals(emptyList(), failures)
                 val after = read().forum
-                val gone = replies.map { it.second } + written.uri
+                val gone = replies.map { it.second } + uri
                 assertFalse(after.posts.any { it.uri in gone } || after.comments.any { it.uri in gone })
             }
         } finally {
