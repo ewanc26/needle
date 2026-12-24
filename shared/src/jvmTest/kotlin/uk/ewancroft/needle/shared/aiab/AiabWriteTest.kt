@@ -44,6 +44,8 @@ class AiabWriteTest {
         val reader = sandbox.reader()
         val failures = mutableListOf<Throwable>()
         fun read(): CircleSnapshot = runBlocking { reader.read(circle.circle.account.handle) }
+            // A writer the reader could not load would make a record look deleted.
+            .also { assertEquals(emptyList<String>() to false, it.unreadableWriters to it.truncated) }
         try {
             runBlocking {
                 // Keys are chosen first, so that clean-up reaches a record that was
