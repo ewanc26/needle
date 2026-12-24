@@ -53,7 +53,7 @@ class AiabLostAnswerTest {
         suspend fun lost(uri: String, send: suspend () -> Unit) {
             val failure = assertFailsWith<WriteException> { send() }
             // A real fault in the sandbox must not pass for the simulated one.
-            assertEquals(LOST, failure.cause?.message)
+            assertEquals(LOST, failure.cause?.message, "${failure.message} ${failure.status} ${failure.code}")
             assertTrue(failure.outcomeUnknown)
             assertEquals(uri, failure.uri)
         }
