@@ -1,5 +1,6 @@
 package uk.ewancroft.needle.shared.aiab
 
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -89,11 +90,7 @@ internal class TestCircle(sandbox: AiabSandbox) {
 
         post(far, "needle-taken-down", "To be taken down", WHEN)
         comment(near, "needle-orphaned", takenDown, takenDown, "Under a post that goes")
-        circle.put(forum, Nsid.LABEL, "3jzfcijpj2z2b") {
-            put("uri", takenDown)
-            put("val", "!takedown")
-            put("cts", WHEN)
-        }
+        takeDown()
 
         vote(near, near, "needle-near", nearPost, "up")
         vote(far, near, "needle-near", nearPost, "up")
@@ -102,6 +99,25 @@ internal class TestCircle(sandbox: AiabSandbox) {
 
         closed.createSpace(Nsid.GROUP_META_SPACE, publicRead = true, publicWrite = false)
         closed.createSpace(Nsid.FORUM_SPACE, publicRead = false, publicWrite = false)
+    }
+
+    fun takeDown() = circle.put(forum, Nsid.LABEL, TAKEDOWN_KEY) {
+        put("uri", takenDown)
+        put("val", "!takedown")
+        put("cts", WHEN)
+    }
+
+    /** Deletes the label, which is how a circle lifts a removal. */
+    fun liftTakedown() = runBlocking {
+        circle.procedure(
+            "com.atproto.space.deleteRecord",
+            buildJsonObject {
+                put("space", forum)
+                put("repo", circle.account.did)
+                put("collection", Nsid.LABEL)
+                put("rkey", TAKEDOWN_KEY)
+            },
+        )
     }
 
     private fun post(author: SandboxWriter, rkey: String, title: String, at: String) =
@@ -136,6 +152,7 @@ internal class TestCircle(sandbox: AiabSandbox) {
     }
 
     private companion object {
+        const val TAKEDOWN_KEY = "3jzfcijpj2z2b"
         const val PLACEHOLDER_CID = "bafyreib2rxk3rybk3aobmv5cjuql3bm2twh4jo5uxgf5kpqcsgz7soitae"
     }
 }
