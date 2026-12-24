@@ -51,7 +51,7 @@ Verified on 23 December 2026:
 
 - `celtic-languages.redth.at` and `news.redth.at` from the JVM, and `news.redth.at` from the iOS simulator. Neither had comments or removals.
 - `redthat-chatter.redth.at`, a larger public circle, for comments and nested replies, in both apps on a simulator and an emulator. Upvotes, downvotes and comment counts for the 30 posts on redthat's first page all matched its public page. That comparison used the JVM reader, not the apps.
-- No removal, closed circle or credential renewal has been seen on a live redthat circle. A local network covers a `!hide` label on a comment and refusal by a space that is not public. It also covers paging through one writer's records; credential renewal, paging through writers and taking down posts are covered by fixtures only.
+- No removal, closed circle or credential renewal has been seen on a live redthat circle. A local network covers a `!hide` label on a comment, a `!takedown` label on a post and refusal by a space that is not public. It also covers paging through one writer's records; credential renewal and paging through writers are covered by fixtures only.
 
 The reader also runs against the reference PDS in a local network, through an opt-in harness; see [AIAB.md](AIAB.md) for what that does and does not prove.
 
@@ -112,7 +112,7 @@ It does not bound future `createdAt` dates, and the reader does not enforce lexi
 `shared/` can create text posts and comments, set and clear votes, and delete the account's own posts and comments, with `com.atproto.space` calls to the author's own PDS. It is internal, and no app can use it: signing in is a `SignedInAccount` that only the sandbox harness implements, so OAuth with DPoP has to come first.
 
 - Lengths are checked before sending. The lexicon counts graphemes; Needle counts code points, which is stricter and may refuse emoji-heavy text.
-- Post and comment keys are TIDs made on the device. Nothing is retried, and a failure says whether the write may have happened anyway. A call that is cancelled, or cut off by a coroutine timeout, says nothing, so a caller chooses the key beforehand to check; a `RecordAlreadyExists` refusal on sending it again means the record is there.
+- Post and comment keys are TIDs made on the device. Nothing is retried, and a failure says whether the write may have happened anyway. A call that is cancelled, or cut off by a coroutine timeout, says nothing, so a caller chooses the key beforehand to check; a `RecordAlreadyExists` refusal on sending it again means the record is there. The reference PDS answers that way in a local network.
 - A vote's key is the subject's author and record key. A vote filed under another key is neither replaced nor cleared, and one author's post and comment sharing a key would share a vote.
 - A success means the author's PDS stored the record, not that the circle accepts it. A sandbox PDS also stored writes aimed at a circle that is not public and at one with no forum space.
 - Facets, pictures, embeds, languages and self-labels are not written.
