@@ -10,7 +10,7 @@ AIAB's PDS is the reference one (`@atproto/pds` 0.6.0 in the image AIAB pinned o
 
 **It does show** that Needle's reader works against the reference PDS: handle and DID resolution, the space credential and request signatures, finding writers on a second PDS, decoding, vote tally, thread assembly, following one writer's records past the first page, a `!hide` label from the circle, and refusal by a space that is not public.
 
-**For writing,** it shows that a post, a comment, a reply and a vote built by the shared core are stored by the reference PDS under the keys and CIDs expected, read back through the reader, and can be deleted again. The write path is shared code only: no app can reach it.
+**For writing,** it shows that a post, a comment, a reply and a vote built by the shared core are stored by the reference PDS, read back through the reader (post and comment CIDs matching those returned), and can be deleted again. The write path is shared code only: no app can reach it.
 
 **It does not show** anything about redthat's own layer, none of which is in AIAB:
 
