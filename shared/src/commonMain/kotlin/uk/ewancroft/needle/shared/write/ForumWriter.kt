@@ -22,9 +22,11 @@ import uk.ewancroft.needle.shared.isRecordKey
  * goes to the author's own repo in the circle's forum space. Nothing is retried:
  * see [WriteException.outcomeUnknown].
  *
- * A cancelled or timed-out call throws a bare [CancellationException], with the
- * outcome unknown. To be able to check afterwards, choose a post's or comment's
- * key with [newRecordKey] and pass it in.
+ * A call that is cancelled, or cut off by a coroutine timeout, throws a bare
+ * [CancellationException] with the outcome unknown. To be able to check
+ * afterwards, choose a post's or comment's key with [newRecordKey] and pass it
+ * in. Sending that key again can be refused as `RecordAlreadyExists`, which
+ * means the record is there.
  *
  * Votes follow the lexicon's key, the subject's author and record key. So a vote
  * another client filed under some other key is neither replaced nor cleared, and
