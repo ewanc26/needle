@@ -1,0 +1,69 @@
+package uk.ewancroft.needle.shared.aiab
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlinx.coroutines.runBlocking
+import org.junit.Assume.assumeTrue
+import uk.ewancroft.needle.shared.VoteDirection
+import uk.ewancroft.needle.shared.VoteTally
+import uk.ewancroft.needle.shared.space.CircleSnapshot
+import uk.ewancroft.needle.shared.write.ForumWriter
+
+/**
+ * Needle's writer against a real reference PDS, read back with its reader.
+ * Skipped unless a sandbox is configured. It deletes what it writes.
+ */
+class AiabWriteTest {
+    @Test
+    fun writesAPostCommentsAndAVoteAndTakesThemBack() {
+        val sandbox = AiabSandbox.fromEnvironment()
+        assumeTrue("set ${AiabSandbox.STATE} to run against a sandbox", sandbox != null)
+        val circle = TestCircle(sandbox!!).apply { seed() }
+        val near = ForumWriter(circle.circle.did, circle.near)
+        // On another PDS from the circle.
+        val far = ForumWriter(circle.circle.did, circle.far)
+        val reader = sandbox.reader()
+        fun read(): CircleSnapshot = runBlocking { reader.read(circle.circle.account.handle) }
+        try {
+            runBlocking {
+                val written = near.createPost("Written by Needle", "Body", listOf("Testing"))
+                var replies = emptyList<Pair<ForumWriter, String>>()
+                try {
+                    val post = read().forum.posts.single { it.uri == written.uri }
+                    assertEquals(written.cid, post.cid)
+                    assertEquals("Written by Needle" to listOf("Testing"), post.title to post.topics)
+
+                    val comment = far.createComment(post, "A comment from Needle")
+                    replies = listOf(far to comment.uri)
+                    val parent = read().forum.comments.single { it.uri == comment.uri }
+                    val nested = near.createComment(post, "A reply from Needle", parent)
+                    replies = replies + (near to nested.uri)
+                    val thread = read()
+                    assertEquals(comment.cid, thread.forum.comments.single { it.uri == comment.uri }.cid)
+                    val answer = thread.forum.comments.single { it.uri == nested.uri }
+                    assertEquals(post.uri to comment.uri, answer.rootUri to answer.parentUri)
+
+                    fun score() = VoteTally.tally(read().forum.votes, circle.far.did)[post.uri]
+                    far.vote(written, VoteDirection.UP)
+                    assertEquals(VoteDirection.UP, score()?.viewerVote)
+                    far.vote(written, VoteDirection.DOWN)
+                    assertEquals(-1, score()?.net)
+                    far.clearVote(post.uri)
+                    assertNull(score())
+                } finally {
+                    far.clearVote(written.uri)
+                    replies.forEach { (writer, uri) -> writer.delete(uri) }
+                    near.delete(written.uri)
+                }
+                val after = read().forum
+                val gone = replies.map { it.second } + written.uri
+                assertFalse(after.posts.any { it.uri in gone } || after.comments.any { it.uri in gone })
+            }
+        } finally {
+            reader.close()
+        }
+        assertEquals(emptyList(), sandbox.refusedHosts.toList())
+    }
+}
