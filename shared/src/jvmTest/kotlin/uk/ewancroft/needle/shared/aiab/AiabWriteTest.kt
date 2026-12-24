@@ -107,6 +107,7 @@ class AiabWriteTest {
                 val after = read().forum
                 val gone = replies.map { it.second } + uri
                 assertFalse(after.posts.any { it.uri in gone } || after.comments.any { it.uri in gone })
+                assertFalse(after.votes.any { it.subjectUri == uri })
             }
         } finally {
             reader.close()
