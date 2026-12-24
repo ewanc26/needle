@@ -14,12 +14,21 @@ import uk.ewancroft.needle.shared.StrongRef
 import uk.ewancroft.needle.shared.VoteDirection
 import uk.ewancroft.needle.shared.VoteTally
 import uk.ewancroft.needle.shared.asText
+import uk.ewancroft.needle.shared.isDid
 import uk.ewancroft.needle.shared.isRecordKey
 
 /**
  * Writes one account's posts, comments and votes into one circle. Every record
  * goes to the author's own repo in the circle's forum space. Nothing is retried:
  * see [WriteException.outcomeUnknown].
+ *
+ * A cancelled or timed-out call throws a bare [CancellationException], with the
+ * outcome unknown. To be able to check afterwards, choose a post's or comment's
+ * key with [newRecordKey] and pass it in.
+ *
+ * Votes follow the lexicon's key, the subject's author and record key. So a vote
+ * another client filed under some other key is neither replaced nor cleared, and
+ * one author's post and comment sharing a record key would share one vote.
  *
  * Success means the author's PDS stored the record. It does not check the
  * circle's policy, so this says nothing about whether the circle shows it.
@@ -34,13 +43,27 @@ internal class ForumWriter(
 ) {
     private val space = "at:space/$circleDid/${Nsid.FORUM_SPACE}/self"
 
-    suspend fun createPost(title: String, text: String = "", topics: List<String> = emptyList()): StrongRef {
-        val time = time()
-        return create(Nsid.POST, newTid(time), RecordEncoder.post(title, text, topics, time))
+    init {
+        require(isDid(circleDid) && isDid(account.did)) { "a circle and an account are named by DID" }
     }
 
+    /** A key for a post or comment about to be written. */
+    fun newRecordKey(): String = newTid(now())
+
+    suspend fun createPost(
+        title: String,
+        text: String = "",
+        topics: List<String> = emptyList(),
+        key: String = newRecordKey(),
+    ): StrongRef = create(Nsid.POST, key, RecordEncoder.post(title, text, topics, time()))
+
     /** Comments on [post], or replies to [parent], a comment under it. */
-    suspend fun createComment(post: Post, text: String, parent: Comment? = null): StrongRef {
+    suspend fun createComment(
+        post: Post,
+        text: String,
+        parent: Comment? = null,
+        key: String = newRecordKey(),
+    ): StrongRef {
         val root = subject(post.uri, post.cid, Nsid.POST)
         val answered = if (parent == null) {
             root
@@ -48,16 +71,13 @@ internal class ForumWriter(
             require(parent.rootUri == post.uri) { "that comment is under another post" }
             subject(parent.uri, parent.cid, Nsid.COMMENT)
         }
-        val time = time()
-        return create(
-            Nsid.COMMENT, newTid(time),
-            RecordEncoder.comment(text, StrongRef(root.uri, root.cid), StrongRef(answered.uri, answered.cid), time),
-        )
+        return create(Nsid.COMMENT, key, RecordEncoder.comment(text, root, answered, time()))
     }
 
     /** Votes on a post or comment, replacing any earlier vote on it. */
     suspend fun vote(subject: StrongRef, direction: VoteDirection): StrongRef {
         val key = voteKey(subject.uri)
+        require(subject.cid.isNotBlank()) { "a vote names the version it is on" }
         val record = RecordEncoder.vote(subject, direction, time())
         val uri = uri(Nsid.VOTE, key)
         return written(uri, call("putRecord", uri, input(Nsid.VOTE, key, record)))
@@ -92,6 +112,7 @@ internal class ForumWriter(
 
     private fun subject(uri: String, cid: String, collection: String): StrongRef {
         require(inCircle(uri).collection == collection) { "expected a $collection record" }
+        require(cid.isNotBlank()) { "a reply names the version it answers" }
         return StrongRef(uri, cid)
     }
 
@@ -106,6 +127,7 @@ internal class ForumWriter(
     }
 
     private suspend fun create(collection: String, key: String, record: JsonObject): StrongRef {
+        require(isTid(key)) { "a post or comment is keyed by a TID" }
         val uri = uri(collection, key)
         return written(uri, call("createRecord", uri, input(collection, key, record)))
     }

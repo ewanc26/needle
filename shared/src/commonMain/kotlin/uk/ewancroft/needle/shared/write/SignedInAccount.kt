@@ -31,10 +31,13 @@ internal class WriteException(
     cause: Throwable? = null,
 ) : Exception(message, cause) {
     companion object {
-        /** A client error is a refusal; anything else leaves the outcome open. */
+        // A proxy can answer these after the request has reached the server.
+        private val TIMED_OUT = setOf(408, 499)
+
+        /** A client error is a refusal; a timeout or anything else leaves the outcome open. */
         fun answered(method: String, status: Int, code: String?) = WriteException(
             "$method answered $status${code?.let { " $it" }.orEmpty()}",
-            outcomeUnknown = status !in 400..499,
+            outcomeUnknown = status !in 400..499 || status in TIMED_OUT,
             status = status,
             code = code,
         )

@@ -72,6 +72,15 @@ class ForumWriterTest {
     }
 
     @Test
+    fun aCallerCanKnowTheKeyBeforeSending() = runTest {
+        val server = server()
+        val writer = writer(server)
+        val key = writer.newRecordKey()
+        val ref = writer.createPost("Title", key = key)
+        assertEquals(uri(Nsid.POST, key, author = ME), ref.uri)
+    }
+
+    @Test
     fun aReplyNamesThePostAndTheCommentItAnswers() = runTest {
         val server = server()
         writer(server).createComment(post(), "Hello", comment(post().uri))
@@ -101,6 +110,9 @@ class ForumWriterTest {
         val elsewhere = uri(Nsid.POST, "p", circle = "did:plc:elsewhere")
         for (bad in listOf<suspend () -> Unit>(
             { writer.createPost("") },
+            { writer.createPost("Title", key = "not-a-tid") },
+            { writer.vote(StrongRef(post().uri, " "), VoteDirection.UP) },
+            { ForumWriter("a.handle.test", server) },
             { writer.createComment(post(elsewhere), "Hello") },
             { writer.createComment(post(), "Hello", comment(uri(Nsid.POST, "another"))) },
             { writer.createComment(post(uri(Nsid.COMMENT, "c")), "Hello") },
@@ -124,7 +136,9 @@ class ForumWriterTest {
             return failure
         }
         assertFalse(failure { throw WriteException.answered("createRecord", 403, "Forbidden") }.outcomeUnknown)
-        assertTrue(failure { throw WriteException.answered("createRecord", 502, null) }.outcomeUnknown)
+        for (status in listOf(408, 499, 502)) {
+            assertTrue(failure { throw WriteException.answered("createRecord", status, null) }.outcomeUnknown)
+        }
         assertTrue(failure { throw IllegalStateException("connection lost") }.outcomeUnknown)
         assertTrue(failure { JsonObject(emptyMap()) }.outcomeUnknown)
     }
