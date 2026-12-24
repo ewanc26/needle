@@ -8,9 +8,9 @@
 
 AIAB's PDS is the reference one (`@atproto/pds` 0.6.0 in the image AIAB pinned on 23 December 2026), and it serves permissioned spaces. So the spaces, policies, credentials and records are real.
 
-**It does show** that Needle's reader works against the reference PDS: handle and DID resolution, the space credential and request signatures, finding writers on a second PDS, decoding, vote tally, thread assembly, following one writer's records past the first page, a `!hide` label from the circle, and refusal by a space that is not public.
+**It does show** that Needle's reader works against the reference PDS: handle and DID resolution, the space credential and request signatures, finding writers on a second PDS, decoding, vote tally, thread assembly, following one writer's records past the first page, a `!hide` label on a comment and a `!takedown` label on a post from the circle, and refusal by a space that is not public.
 
-**For writing,** it shows that a post, a comment, a reply and a vote built by the shared core are stored by the reference PDS, read back through the reader (post and comment CIDs matching those returned), and can be deleted again. The write path is shared code only: no app can reach it.
+**For writing,** it shows that a post, a comment, a reply and a vote built by the shared core are stored by the reference PDS, read back through the reader (post and comment CIDs matching those returned), and can be deleted again. A post sent again under the same key is refused as `RecordAlreadyExists`, and the first one stands. The write path is shared code only: no app can reach it.
 
 **It does not show** anything about redthat's own layer, none of which is in AIAB:
 
@@ -20,7 +20,7 @@ AIAB's PDS is the reference one (`@atproto/pds` 0.6.0 in the image AIAB pinned o
 - There is no redthat AppView or web API, and no stand-in for one.
 - Needle cannot sign in, so neither app can write. Facets, pictures, embeds and self-labels are not written.
 - A stored record is not an accepted one. On 24 December 2026 the PDS also took a write aimed at a circle that is not public, and one aimed at an account with no forum space.
-- Only record listing is paged here. Paging through writers, credential renewal and takedown of posts are still only covered by fixtures.
+- Only record listing is paged here. Paging through writers and credential renewal are still only covered by fixtures.
 - Only the JVM is tested. The iOS and Android apps cannot be pointed at a sandbox.
 
 ## Bring up a sandbox
@@ -58,15 +58,15 @@ cd Android
 NEEDLE_AIAB_STATE="$HOME/needle-aiab/state" ./gradlew :shared:jvmTest
 ```
 
-Without `NEEDLE_AIAB_STATE` the five sandbox tests are skipped. With it set, a sandbox that is missing or unreachable fails them.
+Without `NEEDLE_AIAB_STATE` the six sandbox tests are skipped. With it set, a sandbox that is missing or unreachable fails them.
 
 The harness writes to the four seeded accounts:
 
 | Account | Part |
 |---------|------|
-| first on the first PDS | the circle: its profile, topics, a post, a vote and a removal |
-| second on the first PDS | a post, a nested comment and votes |
-| first on the second PDS | a post, comments and a vote |
+| first on the first PDS | the circle: its profile, topics, a post, a vote and two removals |
+| second on the first PDS | a post, two comments and votes |
+| first on the second PDS | two posts, comments and a vote |
 | second on the second PDS | owns a circle that is not public, and writes 101 posts into the public one, to need a second page |
 
 Seeded records have fixed keys, so seeding again is safe. The write test adds a post by the second account on the first PDS, with comments and a vote, and deletes them when it ends.
