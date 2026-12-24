@@ -44,6 +44,10 @@ internal class TestCircle(sandbox: AiabSandbox) {
     val nested get() = uri(near, Nsid.COMMENT, "needle-nested")
     val hidden get() = uri(far, Nsid.COMMENT, "needle-hidden")
 
+    /** A post the circle takes down, with a comment under it. */
+    val takenDown get() = uri(far, Nsid.POST, "needle-taken-down")
+    val orphaned get() = uri(near, Nsid.COMMENT, "needle-orphaned")
+
     /** Enough posts from one writer that listing them takes a second page. */
     val paged get() = (1..PAGED_POSTS).map { uri(closed, Nsid.POST, pagedKey(it)) }
 
@@ -80,6 +84,14 @@ internal class TestCircle(sandbox: AiabSandbox) {
         circle.put(forum, Nsid.LABEL, "3jzfcijpj2z2a") {
             put("uri", hidden)
             put("val", "!hide")
+            put("cts", WHEN)
+        }
+
+        post(far, "needle-taken-down", "To be taken down", WHEN)
+        comment(near, "needle-orphaned", takenDown, takenDown, "Under a post that goes")
+        circle.put(forum, Nsid.LABEL, "3jzfcijpj2z2b") {
+            put("uri", takenDown)
+            put("val", "!takedown")
             put("cts", WHEN)
         }
 

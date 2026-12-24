@@ -2,6 +2,7 @@ package uk.ewancroft.needle.shared.aiab
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlinx.coroutines.runBlocking
@@ -10,6 +11,7 @@ import uk.ewancroft.needle.shared.VoteDirection
 import uk.ewancroft.needle.shared.VoteTally
 import uk.ewancroft.needle.shared.space.CircleSnapshot
 import uk.ewancroft.needle.shared.write.ForumWriter
+import uk.ewancroft.needle.shared.write.WriteException
 
 /**
  * Needle's writer against a real reference PDS, read back with its reader.
@@ -29,12 +31,20 @@ class AiabWriteTest {
         fun read(): CircleSnapshot = runBlocking { reader.read(circle.circle.account.handle) }
         try {
             runBlocking {
-                val written = near.createPost("Written by Needle", "Body", listOf("Testing"))
+                val key = near.newRecordKey()
+                val written = near.createPost("Written by Needle", "Body", listOf("Testing"), key)
                 var replies = emptyList<Pair<ForumWriter, String>>()
                 try {
                     val post = read().forum.posts.single { it.uri == written.uri }
                     assertEquals(written.cid, post.cid)
                     assertEquals("Written by Needle" to listOf("Testing"), post.title to post.topics)
+
+                    // A caller unsure of a write sends the same key again.
+                    val again = assertFailsWith<WriteException> {
+                        near.createPost("Sent again", key = key)
+                    }
+                    assertEquals("RecordAlreadyExists" to false, again.code to again.outcomeUnknown)
+                    assertEquals(written.cid, read().forum.posts.single { it.uri == written.uri }.cid)
 
                     val comment = far.createComment(post, "A comment from Needle")
                     replies = listOf(far to comment.uri)

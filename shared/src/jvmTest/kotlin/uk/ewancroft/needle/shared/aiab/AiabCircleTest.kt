@@ -83,6 +83,19 @@ class AiabCircleTest {
     }
 
     @Test
+    fun withholdsAPostTheCircleTookDown() {
+        val test = sandbox()
+        val circle = test.circle
+        val snapshot = test.read(circle.circle)
+
+        assertTrue(circle.takenDown in snapshot.forum.removed)
+        assertFalse(snapshot.postRows().any { it.uri == circle.takenDown })
+        // Its comment arrives, so the thread is empty because the post is gone.
+        assertTrue(snapshot.forum.comments.any { it.uri == circle.orphaned })
+        assertEquals(emptyList(), snapshot.threadRows(circle.takenDown))
+    }
+
+    @Test
     fun followsAWritersRecordsPastTheFirstPage() {
         val test = sandbox()
         val snapshot = test.read(test.circle.circle)
