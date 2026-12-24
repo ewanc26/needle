@@ -1,5 +1,6 @@
 package uk.ewancroft.needle.shared.aiab
 
+import java.io.IOException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
@@ -26,10 +27,14 @@ internal class SandboxWriter(
 
     override suspend fun procedure(method: String, input: JsonObject): JsonObject {
         // Nothing has been written if signing in fails, so say the write was not sent.
+        fun notSent(cause: Exception) =
+            WriteException("could not sign in", outcomeUnknown = false, cause = cause)
         val signedIn = try {
             token
         } catch (e: IllegalStateException) {
-            throw WriteException("could not sign in", outcomeUnknown = false, cause = e)
+            throw notSent(e)
+        } catch (e: IOException) {
+            throw notSent(e)
         }
         val (status, body) = post(method, signedIn, input)
         if (status != 200) {

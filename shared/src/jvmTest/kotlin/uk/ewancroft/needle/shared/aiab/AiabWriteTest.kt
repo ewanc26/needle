@@ -20,6 +20,20 @@ import uk.ewancroft.needle.shared.write.WriteException
  */
 class AiabWriteTest {
     @Test
+    fun saysNothingWasWrittenWhenSigningInCannotConnect() {
+        assumeTrue("set ${AiabSandbox.STATE} to run against a sandbox", AiabSandbox.fromEnvironment() != null)
+        // Port 1 on loopback has nothing listening.
+        val cutOff = AiabSandbox.fromEnvironment(
+            System.getenv() + (AiabSandbox.PROXY to "http://127.0.0.1:1"),
+        )!!
+        val circle = TestCircle(cutOff)
+        val failure = assertFailsWith<WriteException> {
+            runBlocking { ForumWriter(circle.circle.did, circle.near).createPost("Never sent") }
+        }
+        assertFalse(failure.outcomeUnknown)
+    }
+
+    @Test
     fun writesAPostCommentsAndAVoteAndTakesThemBack() {
         val sandbox = AiabSandbox.fromEnvironment()
         assumeTrue("set ${AiabSandbox.STATE} to run against a sandbox", sandbox != null)
@@ -37,6 +51,7 @@ class AiabWriteTest {
                 val key = near.newRecordKey()
                 val uri = circle.uri(circle.near, Nsid.POST, key)
                 var replies = emptyList<Pair<ForumWriter, String>>()
+                var failed: Throwable? = null
                 try {
                     val written = near.createPost("Written by Needle", "Body", listOf("Testing"), key)
                     assertEquals(uri, written.uri)
@@ -73,13 +88,18 @@ class AiabWriteTest {
                     assertEquals(-1, score()?.net)
                     far.clearVote(post.uri)
                     assertNull(score())
+                } catch (e: Throwable) {
+                    failed = e
+                    throw e
                 } finally {
                     // Each on its own, so that one failure neither leaves the rest
                     // behind nor hides what failed first.
                     val cleanUp = listOf<suspend () -> Unit>({ far.clearVote(uri) }) +
                         replies.map { (writer, uri) -> suspend { writer.delete(uri) } } +
                         suspend { near.delete(uri) }
-                    cleanUp.forEach { step -> runCatching { step() }.onFailure(failures::add) }
+                    cleanUp.forEach { step ->
+                        runCatching { step() }.onFailure { failed?.addSuppressed(it) ?: failures.add(it) }
+                    }
                 }
                 assertEquals(emptyList(), failures)
                 val after = read().forum
