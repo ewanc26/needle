@@ -25,6 +25,7 @@ class AiabWriteTest {
         // On another PDS from the circle.
         val far = ForumWriter(circle.circle.did, circle.far)
         val reader = sandbox.reader()
+        val failures = mutableListOf<Throwable>()
         fun read(): CircleSnapshot = runBlocking { reader.read(circle.circle.account.handle) }
         try {
             runBlocking {
@@ -43,6 +44,7 @@ class AiabWriteTest {
                     val thread = read()
                     assertEquals(comment.cid, thread.forum.comments.single { it.uri == comment.uri }.cid)
                     val answer = thread.forum.comments.single { it.uri == nested.uri }
+                    assertEquals(nested.cid, answer.cid)
                     assertEquals(post.uri to comment.uri, answer.rootUri to answer.parentUri)
 
                     fun score() = VoteTally.tally(read().forum.votes, circle.far.did)[post.uri]
@@ -53,10 +55,14 @@ class AiabWriteTest {
                     far.clearVote(post.uri)
                     assertNull(score())
                 } finally {
-                    far.clearVote(written.uri)
-                    replies.forEach { (writer, uri) -> writer.delete(uri) }
-                    near.delete(written.uri)
+                    // Each on its own, so that one failure neither leaves the rest
+                    // behind nor hides what failed first.
+                    val cleanUp = listOf<suspend () -> Unit>({ far.clearVote(written.uri) }) +
+                        replies.map { (writer, uri) -> suspend { writer.delete(uri) } } +
+                        suspend { near.delete(written.uri) }
+                    cleanUp.forEach { step -> runCatching { step() }.onFailure(failures::add) }
                 }
+                assertEquals(emptyList(), failures)
                 val after = read().forum
                 val gone = replies.map { it.second } + written.uri
                 assertFalse(after.posts.any { it.uri in gone } || after.comments.any { it.uri in gone })
