@@ -21,6 +21,9 @@ private const val LOST = "the answer was lost on purpose"
 /**
  * Sends each call for real, then throws the answer away. This stands in for a
  * connection that drops after the PDS has acted. It is simulated above HTTP.
+ *
+ * It throws a plain [IOException], so it covers how [ForumWriter] treats an
+ * unexpected failure. An account's own [WriteException] is covered by fixtures.
  */
 private class LosesTheAnswer(private val real: SignedInAccount) : SignedInAccount {
     override val did get() = real.did
@@ -44,6 +47,8 @@ class AiabLostAnswerTest {
         val farCutOff = ForumWriter(circle.circle.did, LosesTheAnswer(circle.far))
         val reader = sandbox.reader()
         fun read(): CircleSnapshot = runBlocking { reader.read(circle.circle.account.handle) }
+            // A writer the reader could not load would make a record look deleted.
+            .also { assertEquals(emptyList<String>() to false, it.unreadableWriters to it.truncated) }
 
         suspend fun lost(uri: String, send: suspend () -> Unit) {
             val failure = assertFailsWith<WriteException> { send() }
@@ -67,7 +72,7 @@ class AiabLostAnswerTest {
                     assertEquals("Stored, answer lost", post.title)
 
                     val again = assertFailsWith<WriteException> { near.createPost("Sent again", key = key) }
-                    assertEquals("RecordAlreadyExists", again.code)
+                    assertEquals("RecordAlreadyExists" to false, again.code to again.outcomeUnknown)
                     val kept = read().forum.posts.single { it.uri == uri }
                     assertEquals(post.cid to post.title, kept.cid to kept.title)
 
@@ -104,6 +109,11 @@ class AiabLostAnswerTest {
                     }
                 }
                 assertEquals(emptyList(), cleanUpFailures)
+                // A delete succeeds whether or not the record was there, so look.
+                val after = read().forum
+                assertFalse(after.posts.any { it.uri == uri })
+                assertFalse(after.comments.any { it.uri == commentUri })
+                assertFalse(after.votes.any { it.subjectUri == commentUri })
             }
         } finally {
             reader.close()

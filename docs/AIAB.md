@@ -15,7 +15,7 @@ AIAB's PDS is the reference one (`@atproto/pds` 0.6.0 in the image AIAB pinned o
 **It does not show** anything about redthat's own layer, none of which is in AIAB:
 
 - The circle is an ordinary sandbox account standing in for a group. There is no group host, `org.atgrp` joining or membership.
-- The `at.redth.authParticipate` and `authManage` permission sets are never requested. The seeder and the write test sign in with a password, inside the sandbox only, so they say nothing about OAuth, DPoP or scopes.
+- The `at.redth.authParticipate` and `authManage` permission sets are never requested. The seeder and the write tests sign in with a password, inside the sandbox only, so they say nothing about OAuth, DPoP or scopes.
 - The spaces use the stock `memberspace` policy, open to public writes. redthat's own policy and moderation are not reproduced.
 - There is no redthat AppView or web API, and no stand-in for one.
 - Needle cannot sign in, so neither app can write. Facets, pictures, embeds and self-labels are not written.
