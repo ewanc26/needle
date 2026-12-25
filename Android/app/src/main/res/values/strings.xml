@@ -7,7 +7,7 @@
     <string name="open_circle">Open</string>
     <string name="loading">Loading</string>
     <string name="read_failed">Could not read this circle: %1$s</string>
-    <string name="truncated">This circle is too large to read in full.</string>
+    <string name="truncated">Some of this circle could not be read.</string>
     <string name="no_posts">No posts.</string>
     <string name="no_comments">No comments.</string>
     <string name="back">Back</string>

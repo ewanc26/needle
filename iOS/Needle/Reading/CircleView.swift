@@ -51,7 +51,7 @@ struct CircleView: View {
                 Text("^[\(snapshot.unreadableWriters.count) member](inflect: true) could not be read, so this is incomplete.")
             }
             if snapshot.truncated {
-                Text("This circle is too large to read in full.")
+                Text("Some of this circle could not be read.")
             }
             if model.posts.isEmpty {
                 Text("No posts.")

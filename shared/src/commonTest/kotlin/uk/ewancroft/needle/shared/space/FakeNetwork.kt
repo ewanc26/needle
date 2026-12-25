@@ -47,6 +47,12 @@ internal class FakeNetwork {
     var echoesLastCursor = false
     /** Long listings end with an empty cursor, and take one to mean the start. */
     var emptyEndCursor = false
+    /** A raw entry listed after everything else in a repo's long listing. */
+    var lastEntry = mapOf<String, String>()
+    /** Long listings turn between two cursors, sending their first page each time. */
+    var cyclingCursor = setOf<String>()
+    /** A raw entry added to the first page of writers. */
+    var extraWriter: String? = null
     /** The writers listing sends its first page and cursor for ever. */
     var writersStuck = false
     /** Pads any page of long posts asked for with more than this, past the response cap. */
@@ -110,7 +116,8 @@ internal class FakeNetwork {
             // Two pages, then a cursor with the last entries, as the real host does.
             path == "com.atproto.space.listWriters" -> when (url.parameters["cursor"]) {
                 null -> {
-                    val extra = if (circleIsWriter) ",{\"repo\":\"$CELTIC\"}" else ""
+                    val circle = if (circleIsWriter) ",{\"repo\":\"$CELTIC\"}" else ""
+                    val extra = circle + extraWriter?.let { ",$it" }.orEmpty()
                     json("""{"repos":[{"repo":"$ALICE"}],"cursor":"one"}""".replace("}]", "}$extra]"))
                 }
                 "one" -> json(
@@ -129,19 +136,23 @@ internal class FakeNetwork {
                 json(" ".repeat(9 * 1024 * 1024))
             repo in longPosts -> {
                 val sizes = longPosts.getValue(repo!!)
-                val stuck = repo in stuckCursor
+                val cycling = repo in cyclingCursor
+                val stuck = cycling || repo in stuckCursor
                 val from = if (stuck) 0 else url.parameters["cursor"]?.toIntOrNull() ?: 0
                 val label = removedLast?.takeIf { repo == CELTIC }
-                val count = sizes.size + if (label == null) 0 else 1
+                val last = lastEntry[repo]
+                val count = sizes.size + (if (label == null) 0 else 1) + if (last == null) 0 else 1
                 val to = minOf(from + url.parameters["limit"]!!.toInt(), count)
                 val records = (from until to).joinToString(",") {
-                    if (it == sizes.size) {
+                    if (it == sizes.size && label != null) {
                         return@joinToString record(Nsid.LABEL, "removal", """{"uri":"$label","val":"!takedown"}""")
                     }
+                    if (it >= sizes.size) return@joinToString last!!
                     val text = "a".repeat(sizes[it])
                     record(Nsid.POST, "long$it", """{"title":"Long","text":"$text","createdAt":"$WHEN"}""")
                 }
-                val next = if (emptyEndCursor && to == count) "" else if (to > from) "$to" else url.parameters["cursor"].takeIf { echoesLastCursor }
+                val turn = if (url.parameters["cursor"] == "a") "b" else "a"
+                val next = if (cycling) turn else if (emptyEndCursor && to == count) "" else if (to > from) "$to" else url.parameters["cursor"].takeIf { echoesLastCursor }
                 val cursor = next?.let { ",\"cursor\":\"$it\"" }.orEmpty()
                 json("""{"records":[$records]$cursor}""")
             }
@@ -150,7 +161,7 @@ internal class FakeNetwork {
             )
             repo == BOB -> json(
                 """{"records":[${record(Nsid.VOTE, "v", """{"direction":"up","createdAt":"$WHEN",
-                "subject":{"uri":"$POST_URI","cid":"c"}}""")}, {"collection":"broken"}]}""",
+                "subject":{"uri":"$POST_URI","cid":"c"}}""")}]}""",
             )
             repo == CELTIC && circlePosts -> json(
                 """{"records":[${record(Nsid.POST, "c1", """{"title":"Notice","createdAt":"$WHEN"}""")}]}""",
