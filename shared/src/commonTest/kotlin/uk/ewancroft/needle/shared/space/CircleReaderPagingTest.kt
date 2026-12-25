@@ -84,9 +84,10 @@ class CircleReaderPagingTest {
         val snapshot = read()
         assertTrue(snapshot.truncated)
         assertTrue(snapshot.unreadableWriters.isEmpty())
-        // Six pages of 50 pass 32 MiB, and no more are asked for.
+        // Six pages of 50 pass 32 MiB, then one record shows that more is left.
         assertEquals(300, snapshot.forum.posts.size)
-        assertEquals(7, asked(ALICE).size)
+        assertEquals(8, asked(ALICE).size)
+        assertEquals("300" to 1, asked(ALICE).last())
     }
 
     @Test
