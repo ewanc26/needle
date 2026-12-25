@@ -298,6 +298,16 @@ class CircleReaderPagingTest {
     }
 
     @Test
+    fun survivesACollectionNameFarTooLongToCheck() = runTest {
+        val name = "a.a.a" + ".a".repeat(100_000)
+        network.longPosts = mapOf(ALICE to List(3) { 1 })
+        network.lastEntry = mapOf(ALICE to """{"collection":"$name","rkey":"x","cid":"c","value":{}}""")
+        val snapshot = read()
+        assertTrue(snapshot.truncated)
+        assertEquals(3, snapshot.forum.posts.size)
+    }
+
+    @Test
     fun marksTheReadCutShortForAWriterItCannotName() = runTest {
         network.extraWriter = """{"repoRev":"r"}"""
         val snapshot = read()

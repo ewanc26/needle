@@ -9,7 +9,9 @@ internal fun isDid(value: String) = DID.matches(value)
 internal fun isRecordKey(value: String) =
     RECORD_KEY.matches(value) && value != "." && value != ".."
 
-internal fun isNsid(value: String) = NSID.matches(value)
+// The length comes first: the pattern recurses once per segment, so a very long
+// name from a server would overflow the stack. 317 is the longest an NSID may be.
+internal fun isNsid(value: String) = value.length <= 317 && NSID.matches(value)
 
 /** A public repo record: `at://did/collection/rkey`. Handle authorities are rejected. */
 data class AtUri(val did: String, val collection: String, val recordKey: String) {
