@@ -34,6 +34,8 @@ internal class FakeNetwork {
     var redirectWriters = false
     var plcHost = "plc.directory"
     var noWellKnown = false
+    /** Writers whose forum holds posts with this much text each, listed a page at a time. */
+    var longPosts = mapOf<String, List<Int>>()
     private var issued = 0
 
     val client = HttpClient(MockEngine { answer(it) })
@@ -98,6 +100,17 @@ internal class FakeNetwork {
                 """{"records":[${record(Nsid.GROUP_ABOUT, "self", """{"displayName":"Test circle"}""")},
                 ${record(Nsid.GROUP_CONFIG, "self", """{"joinPolicy":"open"}""")}]}""",
             )
+            repo in longPosts -> {
+                val sizes = longPosts.getValue(repo!!)
+                val from = url.parameters["cursor"]?.toInt() ?: 0
+                val to = minOf(from + url.parameters["limit"]!!.toInt(), sizes.size)
+                val records = (from until to).joinToString(",") {
+                    val text = "a".repeat(sizes[it])
+                    record(Nsid.POST, "long$it", """{"title":"Long","text":"$text","createdAt":"$WHEN"}""")
+                }
+                val cursor = if (to > from) ",\"cursor\":\"$to\"" else ""
+                json("""{"records":[$records]$cursor}""")
+            }
             repo == ALICE -> json(
                 """{"records":[${record(Nsid.POST, "p1", """{"title":"Halò","createdAt":"$WHEN"}""")}]}""",
             )

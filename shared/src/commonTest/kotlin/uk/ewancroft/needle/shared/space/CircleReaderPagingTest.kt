@@ -1,0 +1,79 @@
+package uk.ewancroft.needle.shared.space
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlinx.coroutines.test.runTest
+import uk.ewancroft.needle.shared.ALICE
+import uk.ewancroft.needle.shared.CELTIC
+import uk.ewancroft.needle.shared.Nsid
+
+/** 80 of these are over the 8 MiB response cap, and 50 are under it. */
+private const val LONG = 120_000
+private const val OVER_CAP = 9 * 1024 * 1024
+
+class CircleReaderPagingTest {
+    private val network = FakeNetwork()
+    private suspend fun read() = CircleReader(network.client).read(HANDLE)
+
+    /** The cursor and limit of each forum listing for [did], in order. */
+    private fun asked(did: String) = network.requests
+        .filter { it.url.encodedPath.endsWith("listRecords") && it.url.parameters["repo"] == did }
+        .filter { it.url.parameters["space"].orEmpty().endsWith("/${Nsid.FORUM_SPACE}/self") }
+        .map { it.url.parameters["cursor"] to it.url.parameters["limit"]!!.toInt() }
+
+    private fun CircleSnapshot.assertWhole(posts: Int) {
+        assertEquals(posts, forum.posts.map { it.uri }.toSet().size)
+        assertEquals(posts, forum.posts.size)
+        assertTrue(unreadableWriters.isEmpty())
+        assertFalse(truncated)
+    }
+
+    @Test
+    fun asksForSmallerPagesWhenAWritersRecordsAreLong() = runTest {
+        network.longPosts = mapOf(ALICE to List(80) { LONG })
+        read().assertWhole(80)
+        assertEquals(listOf(null to 100, null to 50, "50" to 50, "80" to 50), asked(ALICE))
+    }
+
+    @Test
+    fun opensACircleWhoseOwnRecordsAreLong() = runTest {
+        network.longPosts = mapOf(CELTIC to List(80) { LONG })
+        // With the one post from the fake circle's ordinary writer.
+        read().assertWhole(81)
+        assertEquals(listOf(null to 100, null to 50, "50" to 50, "80" to 50), asked(CELTIC))
+    }
+
+    @Test
+    fun retriesALaterPageFromTheSameCursor() = runTest {
+        network.longPosts = mapOf(ALICE to List(100) { 1 } + List(80) { LONG })
+        read().assertWhole(180)
+        assertEquals(
+            listOf(null to 100, "100" to 100, "100" to 50, "150" to 50, "180" to 50),
+            asked(ALICE),
+        )
+    }
+
+    @Test
+    fun givesUpOnAWriterWithOneRecordOverTheCap() = runTest {
+        network.longPosts = mapOf(ALICE to listOf(OVER_CAP))
+        assertEquals(listOf(ALICE), read().unreadableWriters)
+        assertEquals(listOf(100, 50, 25, 12, 6, 3, 1), asked(ALICE).map { it.second })
+    }
+
+    @Test
+    fun showsNothingIfOneOfTheCirclesRecordsIsOverTheCap() = runTest {
+        network.longPosts = mapOf(CELTIC to listOf(OVER_CAP))
+        assertFailsWith<SpaceReadException> { read() }
+    }
+
+    @Test
+    fun asksForFullPagesOtherwise() = runTest {
+        read()
+        val limits = network.requests.mapNotNull { it.url.parameters["limit"] }
+        assertTrue(limits.isNotEmpty())
+        assertTrue(limits.all { it == "100" })
+    }
+}
