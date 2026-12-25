@@ -278,6 +278,7 @@ class CircleReaderPagingTest {
         """{"uri":"$POST_URI","val":["!takedown"]}""",
         """{"uri":"$POST_URI"}""",
         """{"uri":7,"val":"!takedown"}""",
+        """{"val":"!hide"}""",
     )
 
     @Test
@@ -288,6 +289,13 @@ class CircleReaderPagingTest {
             network.lastEntry = mapOf(CELTIC to label(value))
             assertFailsWith<SpaceReadException>(value) { CircleReader(network.client).read(HANDLE) }
         }
+    }
+
+    @Test
+    fun opensWithAnUnrelatedCircleLabelThatHasNoTarget() = runTest {
+        network.longPosts = mapOf(CELTIC to List(3) { 1 })
+        network.lastEntry = mapOf(CELTIC to label("""{"val":"spam"}"""))
+        read().assertWhole(4)
     }
 
     @Test

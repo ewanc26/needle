@@ -51,8 +51,12 @@ class CircleReader internal constructor(
 
     fun close() = http.close()
 
-    private fun RawRecord.isGarbledLabel() = collection == Nsid.LABEL &&
-        (value["val"].asText() == null || value["uri"].asText() == null)
+    /** A label that may be a removal Needle cannot apply. */
+    private fun RawRecord.isGarbledLabel(): Boolean {
+        if (collection != Nsid.LABEL) return false
+        val label = value["val"].asText() ?: return true
+        return label in Forum.REMOVAL_LABELS && value["uri"].asText() == null
+    }
 
     @Throws(SpaceReadException::class, CancellationException::class)
     suspend fun read(handle: String): CircleSnapshot = withContext(Dispatchers.Default) {
