@@ -10,6 +10,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
+import kotlinx.coroutines.Dispatchers
 import uk.ewancroft.needle.shared.ALICE
 import uk.ewancroft.needle.shared.BOB
 import uk.ewancroft.needle.shared.CELTIC
@@ -38,9 +39,17 @@ internal class FakeNetwork {
     var longPosts = mapOf<String, List<Int>>()
     /** Pads any page of writers asked for with more than 50, past the response cap. */
     var longWriterPages = false
+    /** Pads any page of long posts asked for with more than this, past the response cap. */
+    var largestPage = 100
     private var issued = 0
 
-    val client = HttpClient(MockEngine { answer(it) })
+    // One request at a time: writers are read in parallel, and these lists are not thread-safe.
+    val client = HttpClient(MockEngine) {
+        engine {
+            dispatcher = Dispatchers.Default.limitedParallelism(1)
+            addHandler { answer(it) }
+        }
+    }
 
     private fun MockRequestHandleScope.json(body: String, status: HttpStatusCode = HttpStatusCode.OK) =
         respond(body, status, headersOf(HttpHeaders.ContentType, "application/json"))
@@ -104,6 +113,8 @@ internal class FakeNetwork {
                 """{"records":[${record(Nsid.GROUP_ABOUT, "self", """{"displayName":"Test circle"}""")},
                 ${record(Nsid.GROUP_CONFIG, "self", """{"joinPolicy":"open"}""")}]}""",
             )
+            repo in longPosts && url.parameters["limit"]!!.toInt() > largestPage ->
+                json(" ".repeat(9 * 1024 * 1024))
             repo in longPosts -> {
                 val sizes = longPosts.getValue(repo!!)
                 val from = url.parameters["cursor"]?.toInt() ?: 0

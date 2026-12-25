@@ -113,6 +113,27 @@ class CircleReaderPagingTest {
     }
 
     @Test
+    fun keepsWhatWasReadIfTheCheckForMoreFails() = runTest {
+        network.longPosts = mapOf(ALICE to List(300) { LONG } + OVER_CAP)
+        val snapshot = read()
+        assertTrue(snapshot.truncated)
+        assertTrue(snapshot.unreadableWriters.isEmpty())
+        assertEquals(300, snapshot.forum.posts.size)
+    }
+
+    @Test
+    fun stopsAskingAfterTooManyRejectedPages() = runTest {
+        network.longPosts = mapOf(ALICE to List(100) { 1 })
+        network.largestPage = 1
+        val snapshot = read()
+        assertTrue(snapshot.truncated)
+        assertTrue(snapshot.unreadableWriters.isEmpty())
+        // Six to get down to one record, then one for each of ten more tries at two.
+        assertEquals(11, snapshot.forum.posts.size)
+        assertEquals(28, asked(ALICE).size)
+    }
+
+    @Test
     fun asksForFullPagesOtherwise() = runTest {
         read()
         val limits = network.requests.mapNotNull { it.url.parameters["limit"] }
