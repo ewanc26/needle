@@ -21,6 +21,8 @@ private const val MAX_RECORDS_PER_WRITER = 5000
 private const val MAX_BYTES_PER_LISTING = 32L * 1024 * 1024
 /** A page under this is small enough to ask for twice as many next time. */
 private const val SMALL_PAGE = 2 * 1024 * 1024
+/** Each rejected page is 8 MiB downloaded for nothing. Reaching a single record takes six. */
+private const val MAX_REJECTED_PAGES = 16
 
 /** [overBudget] says that the size in bytes is what cut a truncated listing short. */
 internal data class Listing<T>(val items: List<T>, val truncated: Boolean, val overBudget: Boolean = false)
@@ -98,20 +100,25 @@ internal class SpaceSession(
         var size = PAGE_SIZE
         var bytes = 0L
         var spent = false
+        var rejected = 0
+        fun cutShort() = Listing(items, truncated = true, overBudget = true)
         while (true) {
             // Long records can make a page too big to accept, so ask for fewer
             // from the same place, and for more again once pages are small.
             var pageBytes = 0
             val page = try {
                 fetch(cursor, size) { pageBytes = it }
-            } catch (e: OversizedResponse) {
-                if (size == 1) throw e
+            } catch (e: SpaceReadException) {
+                // Only checking for more, so what has been read is still good.
+                if (spent) return cutShort()
+                if (e !is OversizedResponse || size == 1) throw e
+                if (++rejected > MAX_REJECTED_PAGES) return cutShort()
                 size /= 2
                 continue
             }
             val entries = page[field].asArray()
             // Past the byte limit, one more was asked for, to see if any are left.
-            if (spent) return Listing(items, entries.isNotEmpty(), overBudget = entries.isNotEmpty())
+            if (spent) return if (entries.isEmpty()) Listing(items, false) else cutShort()
             bytes += pageBytes
             read += entries.size
             entries.mapNotNullTo(items) { entry -> entry.asObject()?.let(decode) }
