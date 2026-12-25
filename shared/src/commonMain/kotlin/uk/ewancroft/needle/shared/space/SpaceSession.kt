@@ -17,8 +17,10 @@ import uk.ewancroft.needle.shared.asText
 private const val PAGE_SIZE = 100
 private const val MAX_WRITERS = 2000
 private const val MAX_RECORDS_PER_WRITER = 5000
-/** What one listing may download and keep, so that no writer can fill a phone's memory. */
+/** Accepted pages one listing may add up to, so that no writer can fill a phone's memory. */
 private const val MAX_BYTES_PER_LISTING = 32L * 1024 * 1024
+/** A page under this is small enough to ask for twice as many next time. */
+private const val SMALL_PAGE = 2 * 1024 * 1024
 
 /** [overBudget] says that the size in bytes is what cut a truncated listing short. */
 internal data class Listing<T>(val items: List<T>, val truncated: Boolean, val overBudget: Boolean = false)
@@ -95,24 +97,33 @@ internal class SpaceSession(
         var read = 0
         var size = PAGE_SIZE
         var bytes = 0L
+        var spent = false
         while (true) {
-            // Long records can make a page too big to accept. Ask for fewer from
-            // the same place, and stay there: the next records are likely long too.
+            // Long records can make a page too big to accept, so ask for fewer
+            // from the same place, and for more again once pages are small.
+            var pageBytes = 0
             val page = try {
-                fetch(cursor, size) { bytes += it }
+                fetch(cursor, size) { pageBytes = it }
             } catch (e: OversizedResponse) {
                 if (size == 1) throw e
                 size /= 2
                 continue
             }
             val entries = page[field].asArray()
+            // Past the byte limit, one more was asked for, to see if any are left.
+            if (spent) return Listing(items, entries.isNotEmpty(), overBudget = entries.isNotEmpty())
+            bytes += pageBytes
             read += entries.size
             entries.mapNotNullTo(items) { entry -> entry.asObject()?.let(decode) }
             cursor = page["cursor"].asText()
             // The space host returns a cursor even with its last entries.
             if (cursor == null || entries.isEmpty() || !seen.add(cursor)) return Listing(items, false)
             if (read >= limit) return Listing(items.take(limit), true)
-            if (bytes >= MAX_BYTES_PER_LISTING) return Listing(items, truncated = true, overBudget = true)
+            if (pageBytes < SMALL_PAGE) size = minOf(size * 2, PAGE_SIZE)
+            if (bytes >= MAX_BYTES_PER_LISTING) {
+                spent = true
+                size = 1
+            }
         }
     }
 
