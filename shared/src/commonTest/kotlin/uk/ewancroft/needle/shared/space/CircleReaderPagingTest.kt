@@ -75,7 +75,7 @@ class CircleReaderPagingTest {
         assertEquals(1, read().forum.posts.size)
         val limits = network.requests.filter { it.url.encodedPath.endsWith("listWriters") }
             .map { it.url.parameters["limit"] }
-        assertEquals(listOf("100", "50", "50", "50"), limits)
+        assertEquals(listOf("100", "50", "100", "50", "100", "50"), limits)
     }
 
     @Test
@@ -93,6 +93,22 @@ class CircleReaderPagingTest {
     fun showsNothingIfTheCirclesOwnRecordsPassTheByteLimit() = runTest {
         network.longPosts = mapOf(CELTIC to List(400) { LONG })
         assertFailsWith<SpaceReadException> { read() }
+    }
+
+    @Test
+    fun asksForFullPagesAgainAfterAPatchOfLongRecords() = runTest {
+        network.longPosts = mapOf(ALICE to List(3) { 3 * 1024 * 1024 } + List(500) { 1 })
+        read().assertWhole(503)
+        val limits = asked(ALICE).map { it.second }
+        assertEquals(100, limits.last())
+        assertTrue(limits.size < 25, "asked ${limits.size} times")
+    }
+
+    @Test
+    fun doesNotCallAListingCutShortWhenItEndsAtTheByteLimit() = runTest {
+        network.longPosts = mapOf(ALICE to List(300) { LONG }, CELTIC to List(300) { LONG })
+        read().assertWhole(600)
+        assertEquals("300" to 1, asked(ALICE).last())
     }
 
     @Test
