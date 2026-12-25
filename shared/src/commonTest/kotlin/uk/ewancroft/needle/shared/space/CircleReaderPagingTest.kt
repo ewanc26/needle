@@ -245,6 +245,7 @@ class CircleReaderPagingTest {
             """{$post,"cid":"c",$value}""",
             """{"rkey":"x","cid":"c",$value}""",
             """{$post,"rkey":"not a key","cid":"c",$value}""",
+            """{"collection":"","rkey":"x","cid":"c",$value}""",
         )
         for (entry in broken) {
             val network = FakeNetwork()
@@ -268,6 +269,32 @@ class CircleReaderPagingTest {
             "could not read all of the circle's own records",
             assertFailsWith<SpaceReadException> { read() }.message,
         )
+    }
+
+    private fun label(value: String) =
+        """{"collection":"${Nsid.LABEL}","rkey":"removal","cid":"c","value":$value}"""
+
+    private val garbledLabels = listOf(
+        """{"uri":"$POST_URI","val":["!takedown"]}""",
+        """{"uri":"$POST_URI"}""",
+        """{"uri":7,"val":"!takedown"}""",
+    )
+
+    @Test
+    fun showsNothingIfOneOfTheCirclesLabelsCannotBeUnderstood() = runTest {
+        for (value in garbledLabels) {
+            val network = FakeNetwork()
+            network.longPosts = mapOf(CELTIC to List(3) { 1 })
+            network.lastEntry = mapOf(CELTIC to label(value))
+            assertFailsWith<SpaceReadException>(value) { CircleReader(network.client).read(HANDLE) }
+        }
+    }
+
+    @Test
+    fun ignoresAMembersGarbledLabel() = runTest {
+        network.longPosts = mapOf(ALICE to List(3) { 1 })
+        network.lastEntry = mapOf(ALICE to label(garbledLabels.first()))
+        read().assertWhole(3)
     }
 
     @Test
