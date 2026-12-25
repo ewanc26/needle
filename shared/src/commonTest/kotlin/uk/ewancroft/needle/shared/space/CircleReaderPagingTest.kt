@@ -75,7 +75,7 @@ class CircleReaderPagingTest {
         assertEquals(1, read().forum.posts.size)
         val limits = network.requests.filter { it.url.encodedPath.endsWith("listWriters") }
             .map { it.url.parameters["limit"] }
-        assertEquals(listOf("100", "50", "100", "50", "100", "50"), limits)
+        assertEquals(listOf("100", "50", "50", "50"), limits)
     }
 
     @Test
@@ -123,6 +123,13 @@ class CircleReaderPagingTest {
     }
 
     @Test
+    fun readsPatchesOfLongRecordsThatStartPartWayThroughAPage() = runTest {
+        val patch = List(96) { 1 } + List(2) { 4_400_000 } + List(127) { 1 }
+        network.longPosts = mapOf(ALICE to patch + patch + patch)
+        read().assertWhole(675)
+    }
+
+    @Test
     fun doesNotCallAListingCutShortWhenItEndsAtTheByteLimit() = runTest {
         network.longPosts = mapOf(ALICE to List(300) { LONG }, CELTIC to List(300) { LONG })
         read().assertWhole(600)
@@ -145,9 +152,10 @@ class CircleReaderPagingTest {
         val snapshot = read()
         assertTrue(snapshot.truncated)
         assertTrue(snapshot.unreadableWriters.isEmpty())
-        // Six to get down to one record, then one for each of ten more tries at two.
-        assertEquals(11, snapshot.forum.posts.size)
-        assertEquals(28, asked(ALICE).size)
+        // Six to get down to one record, then one for each of ten more tries at two:
+        // seventeen rejections, and 23 records read between them.
+        assertEquals(23, snapshot.forum.posts.size)
+        assertEquals(17 + 23, asked(ALICE).size)
     }
 
     @Test
