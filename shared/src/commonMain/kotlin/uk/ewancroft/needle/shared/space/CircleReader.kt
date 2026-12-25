@@ -18,6 +18,7 @@ import uk.ewancroft.needle.shared.Nsid
 import uk.ewancroft.needle.shared.RawRecord
 import uk.ewancroft.needle.shared.RecordDecoder
 import uk.ewancroft.needle.shared.WriterRepo
+import uk.ewancroft.needle.shared.asText
 
 data class CircleSnapshot(
     val info: CircleInfo,
@@ -49,6 +50,9 @@ class CircleReader internal constructor(
     private val identity = Identity(http, endpoints)
 
     fun close() = http.close()
+
+    private fun RawRecord.isGarbledLabel() = collection == Nsid.LABEL &&
+        (value["val"].asText() == null || value["uri"].asText() == null)
 
     @Throws(SpaceReadException::class, CancellationException::class)
     suspend fun read(handle: String): CircleSnapshot = withContext(Dispatchers.Default) {
@@ -103,7 +107,12 @@ class CircleReader internal constructor(
             throw SpaceReadException("could not read the circle's own records")
         }
         // A partial listing may be missing removals, so this shows nothing either.
-        if (results.any { it.first == circle.did && it.second?.truncated == true }) {
+        // A label that cannot be understood may be a removal too.
+        if (results.any { (did, listing) ->
+                did == circle.did && listing != null &&
+                    (listing.truncated || listing.items.any { it.isGarbledLabel() })
+            }
+        ) {
             throw SpaceReadException("could not read all of the circle's own records")
         }
         truncated = truncated || results.any { it.second?.truncated == true }

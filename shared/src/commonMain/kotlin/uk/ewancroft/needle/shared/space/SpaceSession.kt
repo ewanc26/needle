@@ -13,6 +13,7 @@ import uk.ewancroft.needle.shared.RawRecord
 import uk.ewancroft.needle.shared.asArray
 import uk.ewancroft.needle.shared.asObject
 import uk.ewancroft.needle.shared.asText
+import uk.ewancroft.needle.shared.isNsid
 import uk.ewancroft.needle.shared.isRecordKey
 
 private const val PAGE_SIZE = 100
@@ -29,7 +30,7 @@ private const val SMALL_PAGE = 2 * MIB
  */
 private const val MAX_REJECTED_PAGES = 16
 
-/** [truncated] is true if the listing stopped with more, or possibly more, to read. */
+/** [truncated] is true if something may be missing: it stopped early, or skipped an entry. */
 internal data class Listing<T>(val items: List<T>, val truncated: Boolean)
 
 /**
@@ -187,7 +188,9 @@ internal class SpaceSession(
             val collection = record["collection"].asText()
             val rkey = record["rkey"].asText()
             val cid = record["cid"].asText()
-            if (value == null || collection == null || rkey == null || !isRecordKey(rkey) || cid == null) {
+            if (value == null || collection == null || !isNsid(collection) ||
+                rkey == null || !isRecordKey(rkey) || cid == null
+            ) {
                 null
             } else {
                 RawRecord(collection, rkey, cid, value)
