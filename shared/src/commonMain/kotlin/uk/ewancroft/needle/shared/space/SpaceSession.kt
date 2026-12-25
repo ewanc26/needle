@@ -28,8 +28,8 @@ private const val SMALL_PAGE = 2 * MIB
  */
 private const val MAX_REJECTED_PAGES = 16
 
-/** [overBudget] says that the size in bytes is what cut a truncated listing short. */
-internal data class Listing<T>(val items: List<T>, val truncated: Boolean, val overBudget: Boolean = false)
+/** [truncated] is true if a bound stopped the listing with more, or possibly more, to read. */
+internal data class Listing<T>(val items: List<T>, val truncated: Boolean)
 
 /**
  * Anonymous, read-only access to one public space (proposal 0016). No delegation
@@ -108,7 +108,7 @@ internal class SpaceSession(
         var rejected = 0
         // Until this many are read, the long records behind a rejection may be ahead.
         var holdUntil = 0
-        fun cutShort() = Listing(items, truncated = true, overBudget = true)
+        fun cutShort() = Listing(items.take(limit), truncated = true)
         while (true) {
             // Long records can make a page too big to accept, so ask for fewer
             // from the same place, and for more again once past them.
@@ -125,7 +125,7 @@ internal class SpaceSession(
                 continue
             }
             val entries = page[field].asArray()
-            // Past the byte limit, one more was asked for, to see if any are left.
+            // At a limit, one more was asked for, to see if any are left.
             if (spent) return if (entries.isEmpty()) Listing(items, false) else cutShort()
             bytes += pageBytes
             read += entries.size
@@ -133,9 +133,9 @@ internal class SpaceSession(
             cursor = page["cursor"].asText()
             // The space host returns a cursor even with its last entries.
             if (cursor == null || entries.isEmpty() || !seen.add(cursor)) return Listing(items, false)
-            if (read >= limit) return Listing(items.take(limit), true)
+            if (read > limit) return cutShort()
             if (read >= holdUntil && pageBytes < SMALL_PAGE) size = minOf(size * 2, PAGE_SIZE)
-            if (bytes >= maxBytes) {
+            if (read == limit || bytes >= maxBytes) {
                 spent = true
                 size = 1
             }

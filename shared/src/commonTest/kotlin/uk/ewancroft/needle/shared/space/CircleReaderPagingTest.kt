@@ -9,6 +9,7 @@ import kotlinx.coroutines.test.runTest
 import uk.ewancroft.needle.shared.ALICE
 import uk.ewancroft.needle.shared.CELTIC
 import uk.ewancroft.needle.shared.Nsid
+import uk.ewancroft.needle.shared.POST_URI
 
 /** 80 of these are over the 8 MiB response cap, and 50 are under it. */
 private const val LONG = 120_000
@@ -156,6 +157,34 @@ class CircleReaderPagingTest {
         // seventeen rejections, and 23 records read between them.
         assertEquals(23, snapshot.forum.posts.size)
         assertEquals(17 + 23, asked(ALICE).size)
+    }
+
+    @Test
+    fun showsNothingIfARemovalMayBePastTheRecordLimit() = runTest {
+        network.longPosts = mapOf(CELTIC to List(5000) { 1 })
+        network.removedLast = POST_URI
+        assertFailsWith<SpaceReadException> { read() }
+    }
+
+    @Test
+    fun opensACircleWhoseOwnRecordsExactlyFillTheLimit() = runTest {
+        network.longPosts = mapOf(CELTIC to List(4999) { 1 })
+        network.removedLast = POST_URI
+        val snapshot = read()
+        // The removal is the last record read, and takes the one ordinary post away.
+        assertTrue(POST_URI in snapshot.forum.removed)
+        snapshot.assertWhole(4999)
+    }
+
+    @Test
+    fun cutsAMemberShortOnlyPastTheRecordLimit() = runTest {
+        network.longPosts = mapOf(ALICE to List(5000) { 1 })
+        read().assertWhole(5000)
+        network.longPosts = mapOf(ALICE to List(5001) { 1 })
+        val over = read()
+        assertTrue(over.truncated)
+        assertTrue(over.unreadableWriters.isEmpty())
+        assertEquals(5000, over.forum.posts.size)
     }
 
     @Test

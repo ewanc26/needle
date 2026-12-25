@@ -103,7 +103,7 @@ class CircleReader internal constructor(
             throw SpaceReadException("could not read the circle's own records")
         }
         // A partial listing may be missing removals, so this shows nothing either.
-        if (results.any { it.first == circle.did && it.second?.overBudget == true }) {
+        if (results.any { it.first == circle.did && it.second?.truncated == true }) {
             throw SpaceReadException("could not read all of the circle's own records")
         }
         truncated = truncated || results.any { it.second?.truncated == true }

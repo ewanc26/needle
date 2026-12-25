@@ -39,6 +39,8 @@ internal class FakeNetwork {
     var longPosts = mapOf<String, List<Int>>()
     /** Pads any page of writers asked for with more than 50, past the response cap. */
     var longWriterPages = false
+    /** A post the circle removes, in a label listed after all of its [longPosts]. */
+    var removedLast: String? = null
     /** Pads any page of long posts asked for with more than this, past the response cap. */
     var largestPage = 100
     private var issued = 0
@@ -118,8 +120,13 @@ internal class FakeNetwork {
             repo in longPosts -> {
                 val sizes = longPosts.getValue(repo!!)
                 val from = url.parameters["cursor"]?.toInt() ?: 0
-                val to = minOf(from + url.parameters["limit"]!!.toInt(), sizes.size)
+                val label = removedLast?.takeIf { repo == CELTIC }
+                val count = sizes.size + if (label == null) 0 else 1
+                val to = minOf(from + url.parameters["limit"]!!.toInt(), count)
                 val records = (from until to).joinToString(",") {
+                    if (it == sizes.size) {
+                        return@joinToString record(Nsid.LABEL, "removal", """{"uri":"$label","val":"!takedown"}""")
+                    }
                     val text = "a".repeat(sizes[it])
                     record(Nsid.POST, "long$it", """{"title":"Long","text":"$text","createdAt":"$WHEN"}""")
                 }
