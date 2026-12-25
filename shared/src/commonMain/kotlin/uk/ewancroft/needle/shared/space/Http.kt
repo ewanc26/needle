@@ -41,6 +41,7 @@ internal suspend fun HttpClient.fetchText(
     url: String,
     headers: Map<String, String> = emptyMap(),
     jsonBody: String? = null,
+    received: (bytes: Int) -> Unit = {},
 ): String {
     val host = Url(url).host
     try {
@@ -60,6 +61,7 @@ internal suspend fun HttpClient.fetchText(
                 val code = parseObject(text)?.get("error").asText()
                 throw SpaceReadException("$host answered $status", status, code)
             }
+            received(bytes.size)
             text
         }
     } catch (e: CancellationException) {
@@ -75,7 +77,8 @@ internal suspend fun HttpClient.fetchObject(
     url: String,
     headers: Map<String, String> = emptyMap(),
     jsonBody: String? = null,
-): JsonObject = parseObject(fetchText(url, headers, jsonBody))
+    received: (bytes: Int) -> Unit = {},
+): JsonObject = parseObject(fetchText(url, headers, jsonBody, received))
     ?: throw SpaceReadException("${Url(url).host} did not send a JSON object")
 
 private fun parseObject(text: String): JsonObject? =

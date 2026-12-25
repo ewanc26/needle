@@ -93,6 +93,10 @@ class CircleReader internal constructor(client: HttpClient, endpoints: Endpoints
         if (results.any { it.first == circle.did && it.second == null }) {
             throw SpaceReadException("could not read the circle's own records")
         }
+        // A partial listing may be missing removals, so this shows nothing either.
+        if (results.any { it.first == circle.did && it.second?.overBudget == true }) {
+            throw SpaceReadException("the circle's own records are too large to read")
+        }
         truncated = truncated || results.any { it.second?.truncated == true }
         val repos = results.mapNotNull { (did, listing) -> listing?.let { WriterRepo(did, it.items) } }
         val assembled = Forum.assemble(circle.did, repos)

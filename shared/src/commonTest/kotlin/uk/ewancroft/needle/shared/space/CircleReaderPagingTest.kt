@@ -70,6 +70,32 @@ class CircleReaderPagingTest {
     }
 
     @Test
+    fun asksForFewerWritersWhenTheirPageIsTooBig() = runTest {
+        network.longWriterPages = true
+        assertEquals(1, read().forum.posts.size)
+        val limits = network.requests.filter { it.url.encodedPath.endsWith("listWriters") }
+            .map { it.url.parameters["limit"] }
+        assertEquals(listOf("100", "50", "50", "50"), limits)
+    }
+
+    @Test
+    fun stopsReadingAWriterAtTheByteLimit() = runTest {
+        network.longPosts = mapOf(ALICE to List(400) { LONG })
+        val snapshot = read()
+        assertTrue(snapshot.truncated)
+        assertTrue(snapshot.unreadableWriters.isEmpty())
+        // Six pages of 50 pass 32 MiB, and no more are asked for.
+        assertEquals(300, snapshot.forum.posts.size)
+        assertEquals(7, asked(ALICE).size)
+    }
+
+    @Test
+    fun showsNothingIfTheCirclesOwnRecordsPassTheByteLimit() = runTest {
+        network.longPosts = mapOf(CELTIC to List(400) { LONG })
+        assertFailsWith<SpaceReadException> { read() }
+    }
+
+    @Test
     fun asksForFullPagesOtherwise() = runTest {
         read()
         val limits = network.requests.mapNotNull { it.url.parameters["limit"] }

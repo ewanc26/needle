@@ -71,7 +71,7 @@ Limits:
 - **Commits are not verified.** Records are trusted from each writer's PDS over TLS. Checking them needs the set-hash and MAC steps in the proposal.
 - **Blobs** (avatars and pictures) are not fetched. The apps say how many pictures a post or comment has, and when a post attaches something they do not model.
 - **Handles** are checked for post and comment authors. As in step 1, a failed well-known lookup asks `public.api.bsky.app`, so Bluesky may see which authors are being shown.
-- **Long records.** A response over 8 MiB is refused, so a listing that gets one halves its page size, from 100, and asks again from the same place. A single record over 8 MiB still makes its writer unreadable, or the whole circle if it is the circle's own. There is no limit on the total size of a read.
+- **Long records.** A response over 8 MiB is refused, so a listing that gets one halves its page size, from 100, and asks again from the same place. A single record over 8 MiB still makes its writer unreadable, or the whole circle if it is the circle's own. A listing stops after the page that takes it past 32 MiB, which marks the read as cut short; if it is the circle's own, the read fails, since its removals may be missing. There is no limit across writers, so a circle with many large writers can still use a lot of memory.
 - **Nothing is cached.** Each open reads the whole circle again.
 - **Public addresses.** Servers named by DID documents must be `https` hostnames, and redirects are refused. A hostname resolving to a private address is not detected.
 - **The protocol is still moving.** Proposal 0016 is new and its method names have already changed once. Expect to follow it.
