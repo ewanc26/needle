@@ -17,7 +17,7 @@ data class ForumSnapshot(
 )
 
 object Forum {
-    private val REMOVAL_LABELS = setOf("!takedown", "!hide")
+    internal val REMOVAL_LABELS = setOf("!takedown", "!hide")
 
     /**
      * Joins the members' repos into one circle. Records pointing outside this
