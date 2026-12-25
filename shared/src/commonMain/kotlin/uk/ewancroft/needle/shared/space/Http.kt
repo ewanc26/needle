@@ -18,8 +18,11 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
 /** Why a circle could not be read. [code] is the server's XRPC error name, if it gave one. */
-class SpaceReadException(message: String, val status: Int? = null, val code: String? = null) :
+open class SpaceReadException(message: String, val status: Int? = null, val code: String? = null) :
     Exception(message)
+
+/** A response over [MAX_BODY]. A listing asks again for a smaller page. */
+internal class OversizedResponse(host: String) : SpaceReadException("$host sent too much")
 
 private const val MAX_BODY = 8L * 1024 * 1024
 
@@ -50,7 +53,7 @@ internal suspend fun HttpClient.fetchText(
             }
         }.execute { response ->
             val bytes = response.bodyAsChannel().readBuffer(MAX_BODY + 1).readByteArray()
-            if (bytes.size > MAX_BODY) throw SpaceReadException("$host sent too much")
+            if (bytes.size > MAX_BODY) throw OversizedResponse(host)
             val text = bytes.decodeToString()
             val status = response.status.value
             if (status !in 200..299) {

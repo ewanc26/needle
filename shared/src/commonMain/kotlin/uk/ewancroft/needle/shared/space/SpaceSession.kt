@@ -14,6 +14,7 @@ import uk.ewancroft.needle.shared.asArray
 import uk.ewancroft.needle.shared.asObject
 import uk.ewancroft.needle.shared.asText
 
+private const val PAGE_SIZE = 100
 private const val MAX_WRITERS = 2000
 private const val MAX_RECORDS_PER_WRITER = 5000
 
@@ -81,15 +82,24 @@ internal class SpaceSession(
     private suspend fun <T> pages(
         limit: Int,
         field: String,
-        fetch: suspend (cursor: String?) -> JsonObject,
+        fetch: suspend (cursor: String?, size: Int) -> JsonObject,
         decode: (JsonObject) -> T?,
     ): Listing<T> {
         val items = mutableListOf<T>()
         val seen = mutableSetOf<String>()
         var cursor: String? = null
         var read = 0
+        var size = PAGE_SIZE
         while (true) {
-            val page = fetch(cursor)
+            // Long records can make a page too big to accept. Ask for fewer from
+            // the same place, and stay there: the next records are likely long too.
+            val page = try {
+                fetch(cursor, size)
+            } catch (e: OversizedResponse) {
+                if (size == 1) throw e
+                size /= 2
+                continue
+            }
             val entries = page[field].asArray()
             read += entries.size
             entries.mapNotNullTo(items) { entry -> entry.asObject()?.let(decode) }
@@ -104,8 +114,8 @@ internal class SpaceSession(
     suspend fun writers(): Listing<String> = pages(
         limit = MAX_WRITERS,
         field = "repos",
-        fetch = { cursor ->
-            query(host, "listWriters", spaceDid, mapOf("limit" to "100", "cursor" to cursor))
+        fetch = { cursor, size ->
+            query(host, "listWriters", spaceDid, mapOf("limit" to "$size", "cursor" to cursor))
         },
         decode = { entry ->
             entry["repo"].asText().takeUnless { entry["\$type"].asText()?.endsWith("#repoRemoved") == true }
@@ -116,10 +126,10 @@ internal class SpaceSession(
     suspend fun records(writerDid: String, writerPds: String): Listing<RawRecord> = pages(
         limit = MAX_RECORDS_PER_WRITER,
         field = "records",
-        fetch = { cursor ->
+        fetch = { cursor, size ->
             query(
                 writerPds, "listRecords", writerDid,
-                mapOf("repo" to writerDid, "limit" to "100", "cursor" to cursor),
+                mapOf("repo" to writerDid, "limit" to "$size", "cursor" to cursor),
             )
         },
         decode = { record ->
