@@ -106,10 +106,12 @@ internal class SpaceSession(
         var bytes = 0L
         var spent = false
         var rejected = 0
+        // Until this many are read, the long records behind a rejection may be ahead.
+        var holdUntil = 0
         fun cutShort() = Listing(items, truncated = true, overBudget = true)
         while (true) {
             // Long records can make a page too big to accept, so ask for fewer
-            // from the same place, and for more again once pages are small.
+            // from the same place, and for more again once past them.
             var pageBytes = 0
             val page = try {
                 fetch(cursor, size) { pageBytes = it }
@@ -118,6 +120,7 @@ internal class SpaceSession(
                 if (spent) return cutShort()
                 if (e !is OversizedResponse || size == 1) throw e
                 if (++rejected > MAX_REJECTED_PAGES + bytes / MIB) return cutShort()
+                holdUntil = read + size
                 size /= 2
                 continue
             }
@@ -131,7 +134,7 @@ internal class SpaceSession(
             // The space host returns a cursor even with its last entries.
             if (cursor == null || entries.isEmpty() || !seen.add(cursor)) return Listing(items, false)
             if (read >= limit) return Listing(items.take(limit), true)
-            if (pageBytes < SMALL_PAGE) size = minOf(size * 2, PAGE_SIZE)
+            if (read >= holdUntil && pageBytes < SMALL_PAGE) size = minOf(size * 2, PAGE_SIZE)
             if (bytes >= maxBytes) {
                 spent = true
                 size = 1
