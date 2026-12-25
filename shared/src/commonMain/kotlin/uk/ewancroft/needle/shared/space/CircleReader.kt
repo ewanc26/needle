@@ -24,7 +24,7 @@ data class CircleSnapshot(
     val forum: ForumSnapshot,
     /** Writers whose records could not be fetched, so the view is missing them. */
     val unreadableWriters: List<String>,
-    /** True if a limit, or a server repeating a cursor, stopped the read before the end. */
+    /** True if part of the circle is missing: a limit, a repeated cursor or an unreadable entry. */
     val truncated: Boolean,
     /** Authors' handles by DID, for those whose handle leads back to them. */
     val handles: Map<String, String>,

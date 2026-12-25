@@ -13,6 +13,7 @@ import uk.ewancroft.needle.shared.RawRecord
 import uk.ewancroft.needle.shared.asArray
 import uk.ewancroft.needle.shared.asObject
 import uk.ewancroft.needle.shared.asText
+import uk.ewancroft.needle.shared.isRecordKey
 
 private const val PAGE_SIZE = 100
 private const val MAX_WRITERS = 2000
@@ -96,6 +97,8 @@ internal class SpaceSession(
         field: String,
         maxBytes: Long = MAX_BYTES_PER_LISTING,
         fetch: suspend (cursor: String?, size: Int, received: (Int) -> Unit) -> JsonObject,
+        /** Entries that rightly give nothing. */
+        ignore: (JsonObject) -> Boolean = { false },
         decode: (JsonObject) -> T?,
     ): Listing<T> {
         val items = mutableListOf<T>()
@@ -108,7 +111,10 @@ internal class SpaceSession(
         var rejected = 0
         // Until this many are read, the long records behind a rejection may be ahead.
         var holdUntil = 0
+        // Set by an entry that could not be read, which might have been a removal.
+        var skipped = false
         fun cutShort() = Listing(items.take(limit), truncated = true)
+        fun end() = Listing<T>(items, truncated = skipped)
         while (true) {
             // Long records can make a page too big to accept, so ask for fewer
             // from the same place, and for more again once past them.
@@ -126,13 +132,18 @@ internal class SpaceSession(
             }
             val entries = page[field].asArray()
             // At a limit, one more was asked for, to see if any are left.
-            if (spent) return if (entries.isEmpty()) Listing(items, false) else cutShort()
+            if (spent) return if (entries.isEmpty()) end() else cutShort()
             bytes += pageBytes
             read += entries.size
-            entries.mapNotNullTo(items) { entry -> entry.asObject()?.let(decode) }
+            for (entry in entries) {
+                val fields = entry.asObject()
+                if (fields != null && ignore(fields)) continue
+                val item = fields?.let(decode)
+                if (item == null) skipped = true else items += item
+            }
             cursor = page["cursor"].asText()
             // The space host returns a cursor even with its last entries.
-            if (cursor.isNullOrEmpty() || entries.isEmpty()) return Listing(items, false)
+            if (cursor.isNullOrEmpty() || entries.isEmpty()) return end()
             // Entries with a cursor already followed: the rest cannot be reached.
             if (!seen.add(cursor)) return cutShort()
             if (read > limit) return cutShort()
@@ -151,9 +162,8 @@ internal class SpaceSession(
         fetch = { cursor, size, received ->
             query(host, "listWriters", spaceDid, mapOf("limit" to "$size", "cursor" to cursor), received)
         },
-        decode = { entry ->
-            entry["repo"].asText().takeUnless { entry["\$type"].asText()?.endsWith("#repoRemoved") == true }
-        },
+        ignore = { it["\$type"].asText()?.endsWith("#repoRemoved") == true },
+        decode = { it["repo"].asText() },
     )
 
     /** One writer's records, from that writer's own PDS. */
@@ -177,7 +187,7 @@ internal class SpaceSession(
             val collection = record["collection"].asText()
             val rkey = record["rkey"].asText()
             val cid = record["cid"].asText()
-            if (value == null || collection == null || rkey == null || cid == null) {
+            if (value == null || collection == null || rkey == null || !isRecordKey(rkey) || cid == null) {
                 null
             } else {
                 RawRecord(collection, rkey, cid, value)

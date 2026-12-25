@@ -10,6 +10,7 @@ import uk.ewancroft.needle.shared.ALICE
 import uk.ewancroft.needle.shared.CELTIC
 import uk.ewancroft.needle.shared.Nsid
 import uk.ewancroft.needle.shared.POST_URI
+import uk.ewancroft.needle.shared.WHEN
 
 /** 80 of these are over the 8 MiB response cap, and 50 are under it. */
 private const val LONG = 120_000
@@ -231,6 +232,59 @@ class CircleReaderPagingTest {
         network.emptyEndCursor = true
         read().assertWhole(100)
         assertEquals(1, asked(ALICE).size)
+    }
+
+    @Test
+    fun marksAMemberCutShortForAnEntryItCannotRead() = runTest {
+        val value = """"value":{"title":"T","createdAt":"$WHEN"}"""
+        val post = """"collection":"${Nsid.POST}""""
+        val broken = listOf(
+            "7",
+            """{$post,"rkey":"x","cid":"c"}""",
+            """{$post,"rkey":"x",$value}""",
+            """{$post,"cid":"c",$value}""",
+            """{"rkey":"x","cid":"c",$value}""",
+            """{$post,"rkey":"not a key","cid":"c",$value}""",
+        )
+        for (entry in broken) {
+            val network = FakeNetwork()
+            network.longPosts = mapOf(ALICE to List(3) { 1 })
+            network.lastEntry = mapOf(ALICE to entry)
+            val snapshot = CircleReader(network.client).read(HANDLE)
+            assertTrue(snapshot.truncated, entry)
+            assertTrue(snapshot.unreadableWriters.isEmpty(), entry)
+            assertEquals(3, snapshot.forum.posts.size, entry)
+        }
+    }
+
+    @Test
+    fun showsNothingIfOneOfTheCirclesRemovalsCannotBeRead() = runTest {
+        network.longPosts = mapOf(CELTIC to List(3) { 1 })
+        network.lastEntry = mapOf(
+            CELTIC to """{"collection":"${Nsid.LABEL}","rkey":"removal",
+                "value":{"uri":"$POST_URI","val":"!takedown"}}""",
+        )
+        assertEquals(
+            "could not read all of the circle's own records",
+            assertFailsWith<SpaceReadException> { read() }.message,
+        )
+    }
+
+    @Test
+    fun marksTheReadCutShortForAWriterItCannotName() = runTest {
+        network.extraWriter = """{"repoRev":"r"}"""
+        val snapshot = read()
+        assertTrue(snapshot.truncated)
+        assertEquals(1, snapshot.forum.posts.size)
+    }
+
+    @Test
+    fun stopsAtACursorCycleLongerThanOne() = runTest {
+        network.longPosts = mapOf(ALICE to List(150) { 1 })
+        network.cyclingCursor = setOf(ALICE)
+        assertTrue(read().truncated)
+        // No cursor, then "a", then "b", which leads back to "a".
+        assertEquals(listOf(null, "a", "b"), asked(ALICE).map { it.first })
     }
 
     @Test
