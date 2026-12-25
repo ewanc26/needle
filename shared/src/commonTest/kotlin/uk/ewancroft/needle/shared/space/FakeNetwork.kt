@@ -36,6 +36,8 @@ internal class FakeNetwork {
     var noWellKnown = false
     /** Writers whose forum holds posts with this much text each, listed a page at a time. */
     var longPosts = mapOf<String, List<Int>>()
+    /** Pads any page of writers asked for with more than 50, past the response cap. */
+    var longWriterPages = false
     private var issued = 0
 
     val client = HttpClient(MockEngine { answer(it) })
@@ -82,6 +84,8 @@ internal class FakeNetwork {
                 json("""{"error":"ExpiredCredential"}""", HttpStatusCode.Unauthorized)
             path == "com.atproto.space.listWriters" && redirectWriters ->
                 respond("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, "https://evil.example.com/"))
+            path == "com.atproto.space.listWriters" && longWriterPages &&
+                url.parameters["limit"]!!.toInt() > 50 -> json(" ".repeat(9 * 1024 * 1024))
             // Two pages, then a cursor with the last entries, as the real host does.
             path == "com.atproto.space.listWriters" -> when (url.parameters["cursor"]) {
                 null -> {

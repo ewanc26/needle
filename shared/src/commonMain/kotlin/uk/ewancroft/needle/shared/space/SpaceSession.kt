@@ -17,8 +17,11 @@ import uk.ewancroft.needle.shared.asText
 private const val PAGE_SIZE = 100
 private const val MAX_WRITERS = 2000
 private const val MAX_RECORDS_PER_WRITER = 5000
+/** What one listing may download and keep, so that no writer can fill a phone's memory. */
+private const val MAX_BYTES_PER_LISTING = 32L * 1024 * 1024
 
-internal data class Listing<T>(val items: List<T>, val truncated: Boolean)
+/** [overBudget] says that the size in bytes is what cut a truncated listing short. */
+internal data class Listing<T>(val items: List<T>, val truncated: Boolean, val overBudget: Boolean = false)
 
 /**
  * Anonymous, read-only access to one public space (proposal 0016). No delegation
@@ -63,13 +66,14 @@ internal class SpaceSession(
         method: String,
         audience: String,
         parameters: Map<String, String?>,
+        received: (bytes: Int) -> Unit,
     ): JsonObject {
         val query = (mapOf("space" to space) + parameters).entries
             .filter { it.value != null }
             .joinToString("&") { "${it.key}=${it.value!!.encodeURLParameter()}" }
         val url = "$server/xrpc/com.atproto.space.$method?$query"
         suspend fun send(with: Pass) =
-            http.fetchObject(url, credentialHeaders(with.credential, audience, with.key))
+            http.fetchObject(url, credentialHeaders(with.credential, audience, with.key), received = received)
         val current = pass()
         return try {
             send(current)
@@ -82,7 +86,7 @@ internal class SpaceSession(
     private suspend fun <T> pages(
         limit: Int,
         field: String,
-        fetch: suspend (cursor: String?, size: Int) -> JsonObject,
+        fetch: suspend (cursor: String?, size: Int, received: (Int) -> Unit) -> JsonObject,
         decode: (JsonObject) -> T?,
     ): Listing<T> {
         val items = mutableListOf<T>()
@@ -90,11 +94,12 @@ internal class SpaceSession(
         var cursor: String? = null
         var read = 0
         var size = PAGE_SIZE
+        var bytes = 0L
         while (true) {
             // Long records can make a page too big to accept. Ask for fewer from
             // the same place, and stay there: the next records are likely long too.
             val page = try {
-                fetch(cursor, size)
+                fetch(cursor, size) { bytes += it }
             } catch (e: OversizedResponse) {
                 if (size == 1) throw e
                 size /= 2
@@ -107,6 +112,7 @@ internal class SpaceSession(
             // The space host returns a cursor even with its last entries.
             if (cursor == null || entries.isEmpty() || !seen.add(cursor)) return Listing(items, false)
             if (read >= limit) return Listing(items.take(limit), true)
+            if (bytes >= MAX_BYTES_PER_LISTING) return Listing(items, truncated = true, overBudget = true)
         }
     }
 
@@ -114,8 +120,8 @@ internal class SpaceSession(
     suspend fun writers(): Listing<String> = pages(
         limit = MAX_WRITERS,
         field = "repos",
-        fetch = { cursor, size ->
-            query(host, "listWriters", spaceDid, mapOf("limit" to "$size", "cursor" to cursor))
+        fetch = { cursor, size, received ->
+            query(host, "listWriters", spaceDid, mapOf("limit" to "$size", "cursor" to cursor), received)
         },
         decode = { entry ->
             entry["repo"].asText().takeUnless { entry["\$type"].asText()?.endsWith("#repoRemoved") == true }
@@ -126,10 +132,11 @@ internal class SpaceSession(
     suspend fun records(writerDid: String, writerPds: String): Listing<RawRecord> = pages(
         limit = MAX_RECORDS_PER_WRITER,
         field = "records",
-        fetch = { cursor, size ->
+        fetch = { cursor, size, received ->
             query(
                 writerPds, "listRecords", writerDid,
                 mapOf("repo" to writerDid, "limit" to "$size", "cursor" to cursor),
+                received,
             )
         },
         decode = { record ->
