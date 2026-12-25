@@ -37,7 +37,12 @@ data class CircleSnapshot(
  * Records are taken from each writer's PDS over TLS; repo commits are not
  * verified.
  */
-class CircleReader internal constructor(client: HttpClient, endpoints: Endpoints = Endpoints.PRODUCTION) {
+class CircleReader internal constructor(
+    client: HttpClient,
+    endpoints: Endpoints = Endpoints.PRODUCTION,
+    /** The circle's own records are the ones asked for, and hold its removals, so get more room. */
+    private val circleBytes: Long = 128L * 1024 * 1024,
+) {
     constructor() : this(HttpClient())
 
     private val http = client.hardened()
@@ -77,7 +82,11 @@ class CircleReader internal constructor(client: HttpClient, endpoints: Endpoints
                                     .also { accountsLock.withLock { accounts[did] = it } }
                                     .pds
                             }
-                            forum.records(did, pds)
+                            if (did == circle.did) {
+                                forum.records(did, pds, circleBytes)
+                            } else {
+                                forum.records(did, pds)
+                            }
                         } catch (e: SpaceReadException) {
                             // A group that has written nothing has no repo to list. A listed
                             // writer's missing repo is content we do not have.
@@ -95,7 +104,7 @@ class CircleReader internal constructor(client: HttpClient, endpoints: Endpoints
         }
         // A partial listing may be missing removals, so this shows nothing either.
         if (results.any { it.first == circle.did && it.second?.overBudget == true }) {
-            throw SpaceReadException("the circle's own records are too large to read")
+            throw SpaceReadException("could not read all of the circle's own records")
         }
         truncated = truncated || results.any { it.second?.truncated == true }
         val repos = results.mapNotNull { (did, listing) -> listing?.let { WriterRepo(did, it.items) } }
