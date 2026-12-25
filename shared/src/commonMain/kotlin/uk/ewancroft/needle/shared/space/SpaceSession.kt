@@ -17,11 +17,15 @@ import uk.ewancroft.needle.shared.asText
 private const val PAGE_SIZE = 100
 private const val MAX_WRITERS = 2000
 private const val MAX_RECORDS_PER_WRITER = 5000
+private const val MIB = 1024 * 1024
 /** Accepted pages one listing may add up to, so that no writer can fill a phone's memory. */
-private const val MAX_BYTES_PER_LISTING = 32L * 1024 * 1024
+private const val MAX_BYTES_PER_LISTING = 32L * MIB
 /** A page under this is small enough to ask for twice as many next time. */
-private const val SMALL_PAGE = 2 * 1024 * 1024
-/** Each rejected page is 8 MiB downloaded for nothing. Reaching a single record takes six. */
+private const val SMALL_PAGE = 2 * MIB
+/**
+ * Each rejected page is 8 MiB downloaded for nothing, and reaching a single record
+ * takes six. A listing earns one more for each MiB it has really read.
+ */
 private const val MAX_REJECTED_PAGES = 16
 
 /** [overBudget] says that the size in bytes is what cut a truncated listing short. */
@@ -90,6 +94,7 @@ internal class SpaceSession(
     private suspend fun <T> pages(
         limit: Int,
         field: String,
+        maxBytes: Long = MAX_BYTES_PER_LISTING,
         fetch: suspend (cursor: String?, size: Int, received: (Int) -> Unit) -> JsonObject,
         decode: (JsonObject) -> T?,
     ): Listing<T> {
@@ -112,7 +117,7 @@ internal class SpaceSession(
                 // Only checking for more, so what has been read is still good.
                 if (spent) return cutShort()
                 if (e !is OversizedResponse || size == 1) throw e
-                if (++rejected > MAX_REJECTED_PAGES) return cutShort()
+                if (++rejected > MAX_REJECTED_PAGES + bytes / MIB) return cutShort()
                 size /= 2
                 continue
             }
@@ -127,7 +132,7 @@ internal class SpaceSession(
             if (cursor == null || entries.isEmpty() || !seen.add(cursor)) return Listing(items, false)
             if (read >= limit) return Listing(items.take(limit), true)
             if (pageBytes < SMALL_PAGE) size = minOf(size * 2, PAGE_SIZE)
-            if (bytes >= MAX_BYTES_PER_LISTING) {
+            if (bytes >= maxBytes) {
                 spent = true
                 size = 1
             }
@@ -147,9 +152,14 @@ internal class SpaceSession(
     )
 
     /** One writer's records, from that writer's own PDS. */
-    suspend fun records(writerDid: String, writerPds: String): Listing<RawRecord> = pages(
+    suspend fun records(
+        writerDid: String,
+        writerPds: String,
+        maxBytes: Long = MAX_BYTES_PER_LISTING,
+    ): Listing<RawRecord> = pages(
         limit = MAX_RECORDS_PER_WRITER,
         field = "records",
+        maxBytes = maxBytes,
         fetch = { cursor, size, received ->
             query(
                 writerPds, "listRecords", writerDid,

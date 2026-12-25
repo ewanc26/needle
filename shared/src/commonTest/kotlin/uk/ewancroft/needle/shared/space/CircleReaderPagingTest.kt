@@ -91,9 +91,26 @@ class CircleReaderPagingTest {
     }
 
     @Test
-    fun showsNothingIfTheCirclesOwnRecordsPassTheByteLimit() = runTest {
+    fun givesTheCirclesOwnRecordsMoreRoomThanAMembers() = runTest {
         network.longPosts = mapOf(CELTIC to List(400) { LONG })
-        assertFailsWith<SpaceReadException> { read() }
+        read().assertWhole(401)
+    }
+
+    @Test
+    fun showsNothingIfTheCirclesOwnRecordsPassTheirByteLimit() = runTest {
+        network.longPosts = mapOf(CELTIC to List(400) { LONG })
+        val reader = CircleReader(network.client, circleBytes = 32L * 1024 * 1024)
+        assertFailsWith<SpaceReadException> { reader.read(HANDLE) }
+    }
+
+    @Test
+    fun readsSeveralSeparatePatchesOfLongRecords() = runTest {
+        // Two records over the cap together. The gap puts each patch at the start
+        // of a full page, so each costs six rejections, and three cost eighteen.
+        val patch = List(2) { 4_400_000 } + List(227) { 1 }
+        network.longPosts = mapOf(ALICE to patch + patch + patch)
+        read().assertWhole(687)
+        assertEquals(18, asked(ALICE).zipWithNext().count { (a, b) -> a.first == b.first })
     }
 
     @Test
