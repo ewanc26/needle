@@ -226,6 +226,14 @@ class CircleReaderPagingTest {
     }
 
     @Test
+    fun takesAnEmptyCursorAsTheEnd() = runTest {
+        network.longPosts = mapOf(ALICE to List(50) { 1 }, CELTIC to List(50) { 1 })
+        network.emptyEndCursor = true
+        read().assertWhole(100)
+        assertEquals(1, asked(ALICE).size)
+    }
+
+    @Test
     fun asksForFullPagesOtherwise() = runTest {
         read()
         val limits = network.requests.mapNotNull { it.url.parameters["limit"] }

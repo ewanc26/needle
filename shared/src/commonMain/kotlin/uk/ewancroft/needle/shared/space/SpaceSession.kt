@@ -132,7 +132,7 @@ internal class SpaceSession(
             entries.mapNotNullTo(items) { entry -> entry.asObject()?.let(decode) }
             cursor = page["cursor"].asText()
             // The space host returns a cursor even with its last entries.
-            if (cursor == null || entries.isEmpty()) return Listing(items, false)
+            if (cursor.isNullOrEmpty() || entries.isEmpty()) return Listing(items, false)
             // Entries with a cursor already followed: the rest cannot be reached.
             if (!seen.add(cursor)) return cutShort()
             if (read > limit) return cutShort()

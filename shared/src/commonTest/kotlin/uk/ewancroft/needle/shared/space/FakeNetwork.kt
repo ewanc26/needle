@@ -45,6 +45,8 @@ internal class FakeNetwork {
     var stuckCursor = setOf<String>()
     /** The empty last page of a long listing repeats the cursor it was asked with. */
     var echoesLastCursor = false
+    /** Long listings end with an empty cursor, and take one to mean the start. */
+    var emptyEndCursor = false
     /** The writers listing sends its first page and cursor for ever. */
     var writersStuck = false
     /** Pads any page of long posts asked for with more than this, past the response cap. */
@@ -128,7 +130,7 @@ internal class FakeNetwork {
             repo in longPosts -> {
                 val sizes = longPosts.getValue(repo!!)
                 val stuck = repo in stuckCursor
-                val from = if (stuck) 0 else url.parameters["cursor"]?.toInt() ?: 0
+                val from = if (stuck) 0 else url.parameters["cursor"]?.toIntOrNull() ?: 0
                 val label = removedLast?.takeIf { repo == CELTIC }
                 val count = sizes.size + if (label == null) 0 else 1
                 val to = minOf(from + url.parameters["limit"]!!.toInt(), count)
@@ -139,7 +141,7 @@ internal class FakeNetwork {
                     val text = "a".repeat(sizes[it])
                     record(Nsid.POST, "long$it", """{"title":"Long","text":"$text","createdAt":"$WHEN"}""")
                 }
-                val next = if (to > from) "$to" else url.parameters["cursor"].takeIf { echoesLastCursor }
+                val next = if (emptyEndCursor && to == count) "" else if (to > from) "$to" else url.parameters["cursor"].takeIf { echoesLastCursor }
                 val cursor = next?.let { ",\"cursor\":\"$it\"" }.orEmpty()
                 json("""{"records":[$records]$cursor}""")
             }
