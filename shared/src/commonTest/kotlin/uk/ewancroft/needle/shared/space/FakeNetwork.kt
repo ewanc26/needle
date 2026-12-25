@@ -41,6 +41,12 @@ internal class FakeNetwork {
     var longWriterPages = false
     /** A post the circle removes, in a label listed after all of its [longPosts]. */
     var removedLast: String? = null
+    /** Repos whose long listing ignores the cursor, sending its first page and one cursor for ever. */
+    var stuckCursor = setOf<String>()
+    /** The empty last page of a long listing repeats the cursor it was asked with. */
+    var echoesLastCursor = false
+    /** The writers listing sends its first page and cursor for ever. */
+    var writersStuck = false
     /** Pads any page of long posts asked for with more than this, past the response cap. */
     var largestPage = 100
     private var issued = 0
@@ -97,6 +103,8 @@ internal class FakeNetwork {
                 respond("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, "https://evil.example.com/"))
             path == "com.atproto.space.listWriters" && longWriterPages &&
                 url.parameters["limit"]!!.toInt() > 50 -> json(" ".repeat(9 * 1024 * 1024))
+            path == "com.atproto.space.listWriters" && writersStuck ->
+                json("""{"repos":[{"repo":"$ALICE"}],"cursor":"one"}""")
             // Two pages, then a cursor with the last entries, as the real host does.
             path == "com.atproto.space.listWriters" -> when (url.parameters["cursor"]) {
                 null -> {
@@ -119,7 +127,8 @@ internal class FakeNetwork {
                 json(" ".repeat(9 * 1024 * 1024))
             repo in longPosts -> {
                 val sizes = longPosts.getValue(repo!!)
-                val from = url.parameters["cursor"]?.toInt() ?: 0
+                val stuck = repo in stuckCursor
+                val from = if (stuck) 0 else url.parameters["cursor"]?.toInt() ?: 0
                 val label = removedLast?.takeIf { repo == CELTIC }
                 val count = sizes.size + if (label == null) 0 else 1
                 val to = minOf(from + url.parameters["limit"]!!.toInt(), count)
@@ -130,7 +139,8 @@ internal class FakeNetwork {
                     val text = "a".repeat(sizes[it])
                     record(Nsid.POST, "long$it", """{"title":"Long","text":"$text","createdAt":"$WHEN"}""")
                 }
-                val cursor = if (to > from) ",\"cursor\":\"$to\"" else ""
+                val next = if (to > from) "$to" else url.parameters["cursor"].takeIf { echoesLastCursor }
+                val cursor = next?.let { ",\"cursor\":\"$it\"" }.orEmpty()
                 json("""{"records":[$records]$cursor}""")
             }
             repo == ALICE -> json(

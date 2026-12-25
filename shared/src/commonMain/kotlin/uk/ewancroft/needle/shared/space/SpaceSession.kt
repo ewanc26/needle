@@ -28,7 +28,7 @@ private const val SMALL_PAGE = 2 * MIB
  */
 private const val MAX_REJECTED_PAGES = 16
 
-/** [truncated] is true if a bound stopped the listing with more, or possibly more, to read. */
+/** [truncated] is true if the listing stopped with more, or possibly more, to read. */
 internal data class Listing<T>(val items: List<T>, val truncated: Boolean)
 
 /**
@@ -132,7 +132,9 @@ internal class SpaceSession(
             entries.mapNotNullTo(items) { entry -> entry.asObject()?.let(decode) }
             cursor = page["cursor"].asText()
             // The space host returns a cursor even with its last entries.
-            if (cursor == null || entries.isEmpty() || !seen.add(cursor)) return Listing(items, false)
+            if (cursor == null || entries.isEmpty()) return Listing(items, false)
+            // Entries with a cursor already followed: the rest cannot be reached.
+            if (!seen.add(cursor)) return cutShort()
             if (read > limit) return cutShort()
             if (read >= holdUntil && pageBytes < SMALL_PAGE) size = minOf(size * 2, PAGE_SIZE)
             if (read == limit || bytes >= maxBytes) {
