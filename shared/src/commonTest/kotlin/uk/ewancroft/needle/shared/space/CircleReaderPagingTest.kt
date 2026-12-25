@@ -188,6 +188,44 @@ class CircleReaderPagingTest {
     }
 
     @Test
+    fun marksAMemberCutShortWhenACursorRepeats() = runTest {
+        network.longPosts = mapOf(ALICE to List(150) { 1 })
+        network.stuckCursor = setOf(ALICE)
+        val snapshot = read()
+        assertTrue(snapshot.truncated)
+        assertTrue(snapshot.unreadableWriters.isEmpty())
+        assertEquals(100, snapshot.forum.posts.size)
+        assertEquals(2, asked(ALICE).size)
+    }
+
+    @Test
+    fun showsNothingIfTheCirclesOwnCursorRepeats() = runTest {
+        // The removal is after the first page, which is all this server will send.
+        network.longPosts = mapOf(CELTIC to List(150) { 1 })
+        network.removedLast = POST_URI
+        network.stuckCursor = setOf(CELTIC)
+        assertEquals(
+            "could not read all of the circle's own records",
+            assertFailsWith<SpaceReadException> { read() }.message,
+        )
+    }
+
+    @Test
+    fun marksTheReadCutShortWhenTheWritersCursorRepeats() = runTest {
+        network.writersStuck = true
+        val snapshot = read()
+        assertTrue(snapshot.truncated)
+        assertEquals(1, snapshot.forum.posts.size)
+    }
+
+    @Test
+    fun takesAnEmptyPageAsTheEndEvenIfItRepeatsTheCursor() = runTest {
+        network.longPosts = mapOf(ALICE to List(150) { 1 }, CELTIC to List(150) { 1 })
+        network.echoesLastCursor = true
+        read().assertWhole(300)
+    }
+
+    @Test
     fun asksForFullPagesOtherwise() = runTest {
         read()
         val limits = network.requests.mapNotNull { it.url.parameters["limit"] }
