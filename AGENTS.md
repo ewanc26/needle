@@ -23,6 +23,8 @@ Any change under `shared/` needs `./gradlew :shared:jvmTest` from `Android/`, an
 
 After editing `iOS/project.yml`, run `xcodegen generate` in `iOS/` and commit the project.
 
+Build incrementally, using compile and build caching so only what changed is rebuilt. A failed step never restarts the whole build from scratch: fix that step and resume.
+
 ## Publishing
 
 The source is public at [ewanc26/needle](https://github.com/ewanc26/needle). Deploying the website, publishing a package, cutting a release or distributing a build needs Ewan's say-so. Never force-push, and never commit credentials or a sandbox's `state/`.
